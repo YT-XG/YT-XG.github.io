@@ -237,7 +237,7 @@ export default class GameScene extends Phaser.Scene {
     // 弹体 / 粒子 / 特效图形
     this.projG.clear()
     for (const pr of G_.projs) {
-      const col = pr.from === 'p' ? (pr.type === 'bolt' ? 0xa06ae8 : 0xd8b06a) : 0xc8c8d4
+      const col = pr.from === 'p' ? (pr.type === 'bolt' ? 0xa06ae8 : (pr.type === 'spirit' ? 0x8fd4f0 : 0xd8b06a)) : 0xc8c8d4
       this.projG.fillStyle(col, 1)
       if (pr.type === 'arrow') { this.projG.fillRect(pr.x * T - 4, pr.y * T - 1, 8, 2) }
       else this.projG.fillCircle(pr.x * T, pr.y * T, pr.aoe ? 4 : 3)
@@ -265,6 +265,15 @@ export default class GameScene extends Phaser.Scene {
       const lf = clamp(r.life / r.maxLife, 0, 1)
       this.glowG.lineStyle(r.w * lf + 1, Phaser.Display.Color.HexStringToColor(r.col).color, lf * .9)
       this.glowG.strokeCircle(r.x * T, r.y * T, r.r * T)
+    }
+    // 召唤灵体：青色光球 + 呼吸光晕（加色层，暗处也看得见）
+    for (const mn of G_.minions || []) {
+      const x = mn.x * T, y = mn.y * T
+      const br = .68 + .32 * Math.sin(time / 260 + mn.ph)
+      this.glowG.fillStyle(0x6ec8f0, .22 * br); this.glowG.fillCircle(x, y, 11 * br)
+      this.glowG.fillStyle(0x9fe4ff, .55 * br); this.glowG.fillCircle(x, y, 5.5)
+      this.glowG.fillStyle(0xe8fbff, .95); this.glowG.fillCircle(x, y, 2.6)
+      this.glowG.fillStyle(0xffffff, .9); this.glowG.fillCircle(x - 1.2, y - 1.4, 1.1)
     }
     // 剑挥砍弧光（徒手挥击更细更淡）
     if (p.swing > 0 && !p.dead) {

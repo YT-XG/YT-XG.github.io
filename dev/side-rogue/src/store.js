@@ -7,6 +7,7 @@ import { dist } from './game/rng.js'
 export const store = reactive({
   menu: true, invOpen: false, over: false, win: false, stats: '', overTxt: '',
   hp: 1000, hpMax: 1000, atk: 100, def: 20,
+  mana: 100, manaMax: 100, manaRegen: 3, minions: 0, sets: [],
   lv: 1, xp: 0, xpNeed: 52, cap: 20,
   day: 1, tod: 60, night: false, blood: false, weather: 'CLEAR', weatherName: '晴朗',
   stage: 0, kills: 0, quest: 0, questTxt: '', poiDist: 0, poiDir: 0,
@@ -14,14 +15,14 @@ export const store = reactive({
   coins: 60, downT: 0, downLost: 0, nearShop: false, shopOpen: false, shop: SHOP, nearChest: false,
   hasSave: false, saveInfo: '',
   equip: { head: null, armor: null, pants: null, boots: null, acc: [null, null, null, null, null] }, equipOwned: [], weaponOwned: [], invGroups: [], pickTier: 1,
-  stats: { atk: 100, def: 20, hpMax: 1000, spd: '6.4', mine: '100%', pick: '2.2', light: 110, regen: 12 },
+  stats: { atk: 100, def: 20, hpMax: 1000, spd: '6.4', mine: '100%', pick: '2.2', light: 110, regen: 12, melee: 0, ranged: 0, magic: 0, summon: 0, mana: 100, manaRegen: 3 },
   boss: null, toasts: [], muted: false, isTouch: false, fps: 60, portrait: false, narrow: false, fs: false
 })
 let tid = 0
 export function toast(msg, big) {
   const t = { id: ++tid, msg, big: !!big }
   store.toasts.push(t)
-  if (store.toasts.length > 4) store.toasts.shift()
+  if (store.toasts.length > 3) store.toasts.shift()
   setTimeout(() => { const i = store.toasts.indexOf(t); if (i >= 0) store.toasts.splice(i, 1) }, big ? 4200 : 2600)
 }
 function nearestPOI(list) {
@@ -32,6 +33,8 @@ function nearestPOI(list) {
 export function pushHud() {
   const p = G.player
   store.hp = Math.round(p.hp); store.hpMax = p.hpMax; store.atk = p.atk; store.def = p.def
+  store.mana = Math.floor(p.mana || 0); store.manaMax = p.manaMax || 100; store.manaRegen = +(p.manaRegen || 3).toFixed(1)
+  store.minions = p.minions || 0; store.sets = (p.sets || []).map(s => ({ ...s }))
   store.lv = p.lv || 1; store.xp = p.xp || 0; store.xpNeed = xpNeed(p.lv || 1); store.cap = lvCap(G.stage)
   store.day = G.day; store.tod = G.tod; store.night = G.tod >= NIGHT_AT; store.blood = G.blood
   store.weather = G.weather.type; store.weatherName = WEATHERS[G.weather.type]
@@ -45,7 +48,12 @@ export function pushHud() {
   const groups = {}
   for (const [k, v] of Object.entries(p.inv)) { if (v <= 0) continue; const c = ITEM_CAT(k); (groups[c] = groups[c] || []).push({ k, v }) }
   store.invGroups = ['矿物', '装备', '材料', '消耗'].filter(c => groups[c]).map(c => ({ cat: c, items: groups[c] }))
-  store.stats = { atk: p.atk, def: p.def, hpMax: p.hpMax, spd: (PSPD + p.spdBonus).toFixed(1), mine: Math.round(p.mineMul * 100) + '%', pick: p.pickR.toFixed(1), light: p.lightR, regen: 12 + p.regenBonus }
+  store.stats = {
+    atk: p.atk, def: p.def, hpMax: p.hpMax, spd: (PSPD + p.spdBonus).toFixed(1), mine: Math.round(p.mineMul * 100) + '%', pick: p.pickR.toFixed(1), light: p.lightR, regen: 12 + p.regenBonus,
+    melee: Math.round(((p.meleeMul || 1) - 1) * 100), ranged: Math.round(((p.rangedMul || 1) - 1) * 100),
+    magic: Math.round(((p.magicMul || 1) - 1) * 100), summon: Math.round(((p.summonMul || 1) - 1) * 100),
+    mana: p.manaMax || 100, manaRegen: +(p.manaRegen || 3).toFixed(1), dmg: Math.round(((p.dmgMul || 1) - 1) * 100)
+  }
   store.coins = p.coins
   store.downT = G.downT; store.downLost = G.downLost
   // 快捷栏：9 个自由格，每格是物品 id（'镐' 是常驻工具格）或空格

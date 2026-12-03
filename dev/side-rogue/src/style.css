@@ -13,11 +13,18 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
 .menu h1 { font-size: 44px; letter-spacing: 6px; text-shadow: 0 4px 0 #1a2440, 0 0 24px #4a6ae8; }
 .menu .sub { color: #9fb4d8; font-size: 14px; }
 .menu .help { display: flex; flex-direction: column; gap: 6px; color: #7a8aa8; font-size: 12px; align-items: center; }
+.menu .help .hint-line { color: #6a7a98; font-size: 11px; border-top: 1px solid #22314a; padding-top: 6px; margin-top: 2px; }
 
 .hud-tl { position: absolute; top: 12px; left: 12px; }
 .hpbar { position: relative; width: 220px; height: 20px; background: #2a1418; border: 2px solid #000; box-shadow: 0 0 0 2px #4a2a30; }
 .hpfill { height: 100%; background: linear-gradient(#ff7a7a, #d83a3a); transition: width .15s; }
 .hpbar span { position: absolute; inset: 0; text-align: center; font-size: 12px; line-height: 16px; text-shadow: 0 1px 2px #000; }
+/* 法力条：贴在血条下面，比血条细一半，暗蓝色 */
+.mpbar { position: relative; width: 220px; height: 12px; margin-top: 2px; background: #0e1830; border: 1px solid #000; box-shadow: 0 0 0 1px #24365a; }
+.mpfill { height: 100%; background: linear-gradient(#9fd8ff, #3a6ae8); transition: width .15s; }
+.mpbar span { position: absolute; inset: 0; text-align: center; font-size: 10px; line-height: 10px; color: #dceaff; text-shadow: 0 1px 2px #000; }
+.mpbar.low .mpfill { background: linear-gradient(#ffb0a0, #c8483a); }
+.mpbar.low span { color: #ffd8cc; }
 .stats { margin-top: 6px; font-size: 12px; color: #c8d2e4; text-shadow: 0 1px 2px #000; }
 .lvrow { display: flex; align-items: center; gap: 6px; margin-top: 4px; width: 220px; }
 .lvtag { font-size: 11px; font-weight: 700; color: #9ad4ff; background: #10203a; border: 1px solid #2a4a7a; padding: 1px 5px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
@@ -120,6 +127,7 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
 .itemtip .tname { font-size: 13px; font-weight: 700; margin-bottom: 4px; letter-spacing: .3px; }
 .itemtip .tline { font-size: 12px; color: #c8d2e4; line-height: 1.6; white-space: nowrap; }
 .itemtip .tline.affix { color: #8fe8b0; font-weight: 600; }
+.itemtip .tline.set { color: #ffd76a; font-weight: 600; white-space: normal; max-width: 340px; line-height: 1.5; }
 .itemtip .thint { font-size: 10px; color: #6a7c96; line-height: 1.5; margin-top: 5px; padding-top: 4px; border-top: 1px dashed #2c3a52; white-space: nowrap; }
 /* 像素物品图标（替代 emoji，跨平台一致） */
 .iimg { image-rendering: pixelated; display: block; pointer-events: none; }
@@ -230,6 +238,26 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
 .eqdesc { font-size: 10px; color: #9fb4d8; flex: 1; }
 .eqempty { color: #4a5a78; font-size: 12px; align-self: center; margin: auto; }
 .statsum { display: flex; flex-wrap: wrap; gap: 10px; font-size: 12px; color: #c8d2e4; background: #101626; padding: 6px 10px; border: 1px solid #2a3a5a; }
+/* 四类伤害乘区：一眼看出当前流派吃多少加成 */
+.dmgsum { margin-top: 0; font-size: 12px; }
+.dmgsum .s-melee { color: #ffb08a; }
+.dmgsum .s-ranged { color: #a8e08a; }
+.dmgsum .s-magic { color: #b08aff; }
+.dmgsum .s-summon { color: #7fd8e8; }
+.dmgsum .s-mana { color: #8fbaff; }
+.dmgsum .s-melee::before, .dmgsum .s-ranged::before, .dmgsum .s-magic::before, .dmgsum .s-summon::before { content: '◆'; margin-right: 3px; opacity: .8; }
+.miniontip { color: #7fd8e8; }
+/* 套装进度：左侧色条 + 档位点亮 */
+.setlist { display: flex; flex-direction: column; gap: 5px; }
+.setrow { background: #0d1420; border: 1px solid #22314a; border-left: 3px solid #888; padding: 5px 8px; }
+.sethead { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.sethead b { font-weight: 700; }
+.setcnt { color: #8fa8c8; font-size: 11px; }
+.setpips { display: flex; gap: 3px; margin-left: auto; }
+.setpips i { width: 10px; height: 6px; background: #24314a; display: block; }
+.setpips i.on { background: #ffd76a; box-shadow: 0 0 4px #ffd76a88; }
+.settiers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 3px; font-size: 11px; color: #4e5f78; }
+.settier.on { color: #9fe8b8; }
 .craftrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #141c2c; padding: 8px 10px; }
 .cname { font-size: 13px; color: #e8ecf4; }
 .ccost { font-size: 11px; color: #9fb4d8; display: flex; gap: 8px; flex-wrap: wrap; margin-top: 3px; }
@@ -274,6 +302,8 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
   .hud-tl { top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); }
   .hpbar { width: 150px; height: 16px; }
   .hpbar span { font-size: 10px; line-height: 12px; }
+  .mpbar { width: 150px; height: 10px; }
+  .mpbar span { font-size: 8px; line-height: 8px; }
   .stats { font-size: 10px; margin-top: 4px; }
   .lvrow { width: 150px; gap: 4px; margin-top: 3px; }
   .lvtag { font-size: 9px; padding: 0 4px; }

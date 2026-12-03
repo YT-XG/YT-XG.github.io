@@ -15,6 +15,7 @@ const mm = ref(null)
 const hot = useSlotDrag()
 let raf = 0, hudTimer = 0
 const hpPct = computed(() => Math.max(0, store.hp / store.hpMax * 100))
+const mpPct = computed(() => Math.max(0, Math.min(100, store.mana / (store.manaMax || 1) * 100)))
 const xpPct = computed(() => store.lv >= store.cap ? 100 : Math.min(100, store.xp / store.xpNeed * 100))
 const bossPct = computed(() => store.boss ? Math.max(0, store.boss.hp / store.boss.hpMax * 100) : 0)
 const clock = computed(() => {
@@ -132,6 +133,7 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); clearInterval(hudTimer) })
           <span>A/D 移动 · 空格跳 · 鼠标左键使用/挖 · 右键放置</span>
           <span>1-9 切换 · E 背包 · C 合成 · M 静音</span>
         </template>
+        <span class="hint-line">套装凑 2/3/4 件解锁加成 · 法杖耗蓝（蓝条在血条下方）· 召唤饰品给灵体</span>
       </div>
     </div>
 
@@ -139,6 +141,7 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); clearInterval(hudTimer) })
     <template v-if="!store.menu">
       <div class="hud-tl">
         <div class="hpbar"><div class="hpfill" :style="{ width: hpPct + '%' }"></div><span>{{ store.hp }}/{{ store.hpMax }}</span></div>
+        <div class="mpbar" :class="{ low: mpPct < 25 }"><div class="mpfill" :style="{ width: mpPct + '%' }"></div><span>{{ store.mana }}/{{ store.manaMax }}</span></div>
         <div class="lvrow">
           <span class="lvtag" :class="{ maxed: store.lv >= store.cap }">Lv{{ store.lv }}</span>
           <div class="xpbar"><div class="xpfill" :class="{ maxed: store.lv >= store.cap }" :style="{ width: xpPct + '%' }"></div></div>

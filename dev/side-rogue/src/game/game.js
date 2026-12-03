@@ -1,4 +1,4 @@
-import { T, W, H, GRAV, MAXFALL, JUMPV, PSPD, DAY_LEN, NIGHT_AT, WEATHER_MIN, WEATHER_MAX, K, AIR, LAVA, TORCH, DIRT, STONE, ROD, ALTAR, EGG, HEART, CHEST, METEOR, TILES, solidT, biomeAt, ITEM_COL, RECIPES, MOBS, BOSS_DEFS, PICK_ID, HOTBAR_SIZE, DEFAULT_BAR, PLACE_TILE, WEATHERS, EQUIP, EQUIP_BY_ID, SHOP, MOB_LV_WEIGHTS, MOB_LV_HP, MOB_LV_ATK, MOB_LV_POISE, ELITE_MUL, WEAPON_DROP_CHANCE, WEAPON_POOL, xpNeed, lvCap, xpOf, equipQ, registerSavedWeapons, QUALITY, PICK_NAMES } from './constants.js'
+import { T, W, H, GRAV, MAXFALL, JUMPV, PSPD, DAY_LEN, NIGHT_AT, WEATHER_MIN, WEATHER_MAX, K, AIR, LAVA, TORCH, DIRT, STONE, ROD, ALTAR, EGG, HEART, CHEST, METEOR, TILES, solidT, biomeAt, ITEM_COL, RECIPES, MOBS, BOSS_DEFS, PICK_ID, HOTBAR_SIZE, DEFAULT_BAR, PLACE_TILE, WEATHERS, EQUIP, EQUIP_BY_ID, SETS, SHOP, MOB_LV_WEIGHTS, MOB_LV_HP, MOB_LV_ATK, MOB_LV_POISE, ELITE_MUL, WEAPON_DROP_CHANCE, WEAPON_POOL, xpNeed, lvCap, xpOf, equipQ, registerSavedWeapons, QUALITY, PICK_NAMES } from './constants.js'
 import { clamp, lerp, dist, sign, makeRng } from './rng.js'
 import { world, surf, getT, setT, solidAt, rectSolid, POI, genWorld, meteorCrater, beginEditLog } from './world.js'
 import { sfx, setRain } from './audio.js'
@@ -19,7 +19,7 @@ export const G = {
   weather: { type: 'CLEAR', t: 50, lastBliz: -999, lastStorm: -999 },
   stage: 0, quest: 0, kills: 0,
   eggs: 0, hearts: 0, rodTimer: 0,
-  player: null, mobs: [], projs: [], drops: [], parts: [], rings: [], floats: [], hazards: [], torches: [],
+  player: null, mobs: [], projs: [], drops: [], parts: [], rings: [], floats: [], hazards: [], torches: [], minions: [],
   shake: 0, flash: 0, flashCol: '#ffffff', slowAura: false, god: false,
   spawnT: 0, ambientBolt: 0, fps: 60,
   spawnX: 350, downT: 0, downLost: 0, deaths: 0, seed: 0
@@ -32,11 +32,13 @@ export function newPlayer(sx) {
   return {
     x: sx + .5, y: surf[sx] - 1.2, vx: 0, vy: 0, w: .72, h: 1.6, face: 1, onGround: false, coyote: 0,
     hp: 1000, hpMax: 1000, atk: 100, def: 20, iframe: 0, regenT: 0,
+    mana: 100, manaMax: 100, manaRegen: 3,
     lv: 1, xp: 0,
     baseAtk: 100, baseDef: 20, baseHpMax: 1000, pickTier: 1, pickQ: pq,
     equip: { head: null, armor: null, pants: null, boots: null, acc: [null, null, null, null, null] },
     spdBonus: 0, mineMul: 1, lightR: 110, regenBonus: 0, pickR: 2.2, stormMul: 1, resist: 0, cold: false, luck: 0,
     dmgMul: 1, lifesteal: 0, thorns: 0, guard: 0, xpMul: 1, goldMul: 1, maxAirJumps: 0, airJumps: 0, prevJump: false,
+    meleeMul: 1, rangedMul: 1, magicMul: 1, summonMul: 1, minions: 0, sets: [],
     swingRange: 2.5, swingMult: 1, swingAtk: 0, swingPoise: 26, swingWeak: false,
     sel: 0, swing: 0, swingId: 0, cd: 0, mineT: null, mineP: 0, placeCd: 0,
     inv: { [sword]: 1, 火把: 10 }, owned: {}, unlock: { bow: false, staff: false },
@@ -142,7 +144,8 @@ export function recalcStats() {
   const p = G.player
   let atk = p.baseAtk, def = p.baseDef, hp = p.baseHpMax, spd = 0, mine = 0, light = 0, regen = 0, mag = 0, storm = 0, resist = 0, cold = false, luck = 0
   let dmg = 0, lifesteal = 0, thorns = 0, guard = 0, xp = 1, gold = 1, jumps = 0
-  // 武器不再占装备位：攻击力由「手持武器」在出手时叠加（含其攻击词条），这里只吃护甲/饰品 + 手持武器的其余词条
+  // 四类伤害乘区 + 法力（装备 / 套装 / 词条共用同一套 key）
+  let melee = 0, ranged = 0, magic = 0, sumn = 0, manaB = 0, manaReg = 0, minions = 0
   const eat = e => {
     if (!e) return
     def += e.def || 0; hp += e.hp || 0; spd += e.spd || 0; mine += e.mine || 0
@@ -150,12 +153,26 @@ export function recalcStats() {
     resist += e.resist || 0; cold = cold || !!e.cold; luck += e.luck || 0
     dmg += e.dmg || 0; lifesteal += e.lifesteal || 0; thorns += e.thorns || 0; guard += e.guard || 0
     xp *= 1 + (e.xp || 0); gold *= 1 + (e.gold || 0); jumps += e.jumps || 0
+    melee += e.melee || 0; ranged += e.ranged || 0; magic += e.magic || 0; sumn += e.summon || 0
+    manaB += e.mana || 0; manaReg += e.manaRegen || 0; minions += e.minions || 0
   }
-  for (const id of [p.equip.head, p.equip.armor, p.equip.pants, p.equip.boots, ...p.equip.acc]) eat(EQUIP_BY_ID[id])
+  const slots = [p.equip.head, p.equip.armor, p.equip.pants, p.equip.boots]
+  for (const id of [...slots, ...p.equip.acc]) eat(EQUIP_BY_ID[id])
   // 手持武器：拿在手上才吃词条（生命词条不给武器，避免切枪刷血）
   const held = p.bar && p.bar[p.sel]
   const he = held && held !== PICK_ID ? EQUIP_BY_ID[held] : null
   if (he && he.slot === 'weapon') eat(he)
+  // 套装：只看 头/甲/裤/鞋 四件（饰品不算），2/3/4 件档逐档累计
+  const baseOf = id => (id ? id.split('@')[0] : '')
+  const worn = slots.filter(Boolean).map(baseOf)
+  p.sets = []
+  for (const s of SETS) {
+    const have = s.pieces.filter(pid => worn.includes(pid)).length
+    if (!have) continue
+    const on = s.tiers.filter(t => have >= t.n)
+    for (const t of on) eat(t.add)
+    p.sets.push({ id: s.id, name: s.name, col: s.col, role: s.role, have, need: s.pieces.length, tiers: s.tiers.map(t => ({ n: t.n, desc: t.desc, on: have >= t.n })) })
+  }
   p.atk = atk; p.def = def
   const oldMax = p.hpMax
   p.hpMax = hp
@@ -165,6 +182,15 @@ export function recalcStats() {
   p.pickR = 2.2 + mag; p.stormMul = 1 + storm; p.resist = Math.min(.95, resist); p.cold = cold; p.luck = luck
   p.dmgMul = 1 + dmg; p.lifesteal = lifesteal; p.thorns = thorns; p.guard = Math.min(.8, guard); p.xpMul = xp; p.goldMul = gold
   p.maxAirJumps = jumps
+  // 分类伤害乘区：四类各自独立，普通"增伤"仍然对全部生效
+  p.meleeMul = 1 + melee; p.rangedMul = 1 + ranged; p.magicMul = 1 + magic; p.summonMul = 1 + sumn
+  // 法力：基础 100 + 装备/套装；回蓝：基础 3/s
+  const oldMM = p.manaMax || 100
+  p.manaMax = 100 + Math.round(manaB)
+  const curMana = Number.isFinite(p.mana) ? p.mana : p.manaMax   // 旧档没有法力字段：直接满蓝
+  p.mana = Math.min(p.manaMax, curMana + Math.max(0, p.manaMax - oldMM))
+  p.manaRegen = 3 + manaReg
+  p.minions = Math.min(3, Math.round(minions))
 }
 export function equip(id) {
   const p = G.player, e = EQUIP_BY_ID[id]
@@ -395,6 +421,7 @@ export function revive() {
   const p = G.player
   p.x = G.spawnX + .5; p.y = surf[G.spawnX] - 1.6
   p.vx = 0; p.vy = 0; p.dead = false; p.hp = Math.round(p.hpMax * .6); p.iframe = 2.5
+  p.mana = p.manaMax
   p.mineT = null; p.mineP = 0; p.lavaT = 0
   p.coins = Math.max(0, p.coins - G.downLost)
   // 清场：小怪 / 弹体 / 地面危害；Boss 保留但回满血（避免进度卡死）
@@ -526,7 +553,8 @@ export function aimDir() {
 }
 function doSword(w) {
   const p = G.player; p.cd = .42; p.swing = .22; p.swingId++
-  p.swingRange = w.range || 2.5; p.swingMult = (w.mult || 1) * (p.dmgMul || 1); p.swingAtk = p.atk + (w.atk || 0); p.swingPoise = 26 + (w.poiseBonus || 0); p.swingKb = w.kb || 3; p.swingWeak = false
+  // 近战乘区：所有增伤 × 近战伤害加成
+  p.swingRange = w.range || 2.5; p.swingMult = (w.mult || 1) * (p.dmgMul || 1) * (p.meleeMul || 1); p.swingAtk = p.atk + (w.atk || 0); p.swingPoise = 26 + (w.poiseBonus || 0); p.swingKb = w.kb || 3; p.swingWeak = false
   const a = aimDir(); p.face = a.x >= 0 ? 1 : -1; sfx('swing')
 }
 /** 徒手 / 非武器：指向无等级门槛的方块则慢速徒手挖，否则挥击造成 5% 攻击力伤害 */
@@ -554,12 +582,38 @@ function doBare(dt) {
   p.mineT = null; p.mineP = 0
   if (p.cd <= 0) {
     p.cd = .5; p.swing = .22; p.swingId++
-    p.swingRange = 1.9; p.swingMult = 1 * (p.dmgMul || 1); p.swingAtk = p.atk * .05; p.swingPoise = 4; p.swingWeak = true
+    p.swingRange = 1.9; p.swingMult = 1 * (p.dmgMul || 1) * (p.meleeMul || 1); p.swingAtk = p.atk * .05; p.swingPoise = 4; p.swingWeak = true
     const a = aimDir(); p.face = a.x >= 0 ? 1 : -1; sfx('swing')
   }
 }
-function doBow(w) { const p = G.player; p.cd = .55; const a = aimDir(); p.face = a.x >= 0 ? 1 : -1; G.projs.push({ x: p.x + a.x * .6, y: p.y - .2 + a.y * .6, vx: a.x * 22, vy: a.y * 22, g: 6, dmg: (p.atk + (w.atk || 0)) * .8 * (w.mult || 1), poise: 12, kb: w.kb || 3, from: 'p', type: 'arrow', life: 2.2 }); sfx('shoot'); sparks(p.x + a.x * .7, p.y - .2 + a.y * .7, '#e8d8b0', 3, a.x >= 0 ? 1 : -1, 5) }
-function doStaff(w) { const p = G.player; p.cd = .9; const a = aimDir(); p.face = a.x >= 0 ? 1 : -1; let mult = 1.35 * (w.mult || 1) * p.stormMul * (p.dmgMul || 1); if (G.weather.type === 'STORM') mult *= 1.15; if (G.weather.type === 'RAIN') mult *= .9; G.projs.push({ x: p.x + a.x * .6, y: p.y - .2 + a.y * .6, vx: a.x * 16, vy: a.y * 16, g: 0, dmg: (p.atk + (w.atk || 0)) * mult, poise: 8, kb: w.kb || 3, from: 'p', type: 'bolt', life: 2.6, aoe: 1.3 }); sfx('shoot'); glowPuff(p.x + a.x * .7, p.y - .2 + a.y * .7, '#b08aff', 4, 1) }
+function doBow(w) {
+  const p = G.player; p.cd = .55; const a = aimDir(); p.face = a.x >= 0 ? 1 : -1
+  // 远程乘区：所有增伤 × 远程伤害加成
+  const dmg = (p.atk + (w.atk || 0)) * .8 * (w.mult || 1) * (p.dmgMul || 1) * (p.rangedMul || 1)
+  G.projs.push({ x: p.x + a.x * .6, y: p.y - .2 + a.y * .6, vx: a.x * 22, vy: a.y * 22, g: 6, dmg, poise: 12, kb: w.kb || 3, from: 'p', type: 'arrow', mt: 'ranged', life: 2.2 })
+  sfx('shoot'); sparks(p.x + a.x * .7, p.y - .2 + a.y * .7, '#e8d8b0', 3, a.x >= 0 ? 1 : -1, 5)
+}
+function doStaff(w) {
+  const p = G.player
+  const cost = w.manaCost || 14
+  if (p.mana < cost) {
+    // 空蓝不至于没法还手：退化成"杖击"，弱近战（吃近战乘区）
+    hooks.toast('法力不足（' + Math.floor(p.mana) + '/' + cost + '）· 改用杖击')
+    p.cd = .45; p.swing = .22; p.swingId++
+    p.swingRange = 2.0; p.swingMult = .6 * (p.dmgMul || 1) * (p.meleeMul || 1)
+    p.swingAtk = p.atk + (w.atk || 0) * .3; p.swingPoise = 8; p.swingKb = 2; p.swingWeak = true
+    const a0 = aimDir(); p.face = a0.x >= 0 ? 1 : -1
+    sfx('swing'); return
+  }
+  p.cd = .9
+  p.mana -= cost
+  const a = aimDir(); p.face = a.x >= 0 ? 1 : -1
+  // 法术乘区：所有增伤 × 法术伤害加成 × 雷系天气修正
+  let mult = 1.35 * (w.mult || 1) * p.stormMul * (p.dmgMul || 1) * (p.magicMul || 1)
+  if (G.weather.type === 'STORM') mult *= 1.15; if (G.weather.type === 'RAIN') mult *= .9
+  G.projs.push({ x: p.x + a.x * .6, y: p.y - .2 + a.y * .6, vx: a.x * 16, vy: a.y * 16, g: 0, dmg: (p.atk + (w.atk || 0)) * mult, poise: 8, kb: w.kb || 3, from: 'p', type: 'bolt', mt: 'magic', life: 2.6, aoe: 1.3 })
+  sfx('shoot'); glowPuff(p.x + a.x * .7, p.y - .2 + a.y * .7, '#b08aff', 4, 1)
+}
 function doPotion() {
   const p = G.player
   if (!(p.inv['药水'] > 0)) { hooks.toast('没有药水'); p.cd = .5; return }
@@ -747,6 +801,8 @@ export function playerUpdate(dt) {
   p.iframe -= dt; p.cd -= dt; p.placeCd -= dt; p.swing -= dt
   p.regenT += dt
   if (p.regenT > 5 && p.hp < p.hpMax) p.hp = Math.min(p.hpMax, p.hp + (12 + p.regenBonus) * dt)
+  // 回蓝：脱战不回、站着一直回（法力是法术职业的主要资源，回得比生命快）
+  if (p.mana < p.manaMax) p.mana = Math.min(p.manaMax, p.mana + p.manaRegen * dt)
   const held = heldItem(p), wep = heldWeapon(p)
   const using = input.lmb || input.touchUse
   if (using) {
@@ -768,6 +824,42 @@ export function playerUpdate(dt) {
       const dx = m.x - p.x, dy = m.y - p.y
       if (Math.hypot(dx, dy) < p.swingRange && dx * p.face > -.4) { m.lastSwing = id; hurtMob(m, p.swingAtk * p.swingMult, p.swingPoise || 26, p.face, p.swingKb === undefined ? 3 : p.swingKb) }
     }
+  }
+}
+
+// ---------- 召唤物：漂浮在玩家身边，自动打最近的敌人 ----------
+const MINION_SIDE = [-.95, .95, 0]
+const MINION_CD = 1.15, MINION_RANGE = 9
+export function updateMinions(dt) {
+  const p = G.player
+  if (!Array.isArray(G.minions)) G.minions = []
+  if (!p || p.dead) { G.minions.length = 0; return }
+  const want = Math.max(0, Math.min(3, p.minions | 0))
+  while (G.minions.length < want) {
+    const i = G.minions.length
+    G.minions.push({ x: p.x + MINION_SIDE[i], y: p.y - 1.1, cd: .7 + i * .35, ph: i * 2.1, side: MINION_SIDE[i] })
+  }
+  while (G.minions.length > want) G.minions.pop()
+  for (const mn of G.minions) {
+    // 跟随：贴着玩家斜上方浮着，带一点上下呼吸
+    const tx = p.x + mn.side, ty = p.y - 1.45 + Math.sin(G.t * 2.4 + mn.ph) * .14
+    mn.x = lerp(mn.x, tx, Math.min(1, dt * 7)); mn.y = lerp(mn.y, ty, Math.min(1, dt * 7))
+    mn.cd -= dt
+    if (mn.cd > 0) continue
+    let best = null, bd = MINION_RANGE * MINION_RANGE
+    for (const m of G.mobs) {
+      if (m.dead || m.state === 'buried' || m.state === 'tele') continue
+      const dx = m.x - mn.x, dy = m.y - mn.y, d = dx * dx + dy * dy
+      if (d < bd) { bd = d; best = m }
+    }
+    if (!best) continue
+    mn.cd = MINION_CD
+    const dx = best.x - mn.x, dy = best.y - mn.y, l = Math.hypot(dx, dy) || 1
+    // 召唤伤害：基准半攻 + 固定值，再乘召唤乘区（不吃近战/远程/法术加成）
+    const dmg = (p.atk * .42 + 20) * (p.summonMul || 1)
+    G.projs.push({ x: mn.x, y: mn.y, vx: dx / l * 13, vy: dy / l * 13, g: 0, dmg, poise: 7, kb: 1.2, from: 'p', type: 'spirit', mt: 'summon', life: 1.6 })
+    addPart({ x: mn.x, y: mn.y, vx: 0, vy: 0, life: .22, col: '#8fd4f0', sz: .22, add: true, grow: true })
+    sfx('shoot')
   }
 }
 
@@ -1048,7 +1140,7 @@ function aoeHit(pr, skip) {
   sparks(pr.x, pr.y, '#d0b0ff', 10, 0, 10)
   hooks.fx('explosions/small-explosion', pr.x, pr.y, { scale: .5, tint: 0xb08aff })
 }
-const TRAIL_COL = { bolt: '#a06ae8', shard: '#8fd4f0', corrupt: '#b06ae8', storm: '#ffe9a0', snow: '#ffffff', sand: '#d8b06a', arrow: '#d8c8a0' }
+const TRAIL_COL = { bolt: '#a06ae8', shard: '#8fd4f0', corrupt: '#b06ae8', storm: '#ffe9a0', snow: '#ffffff', sand: '#d8b06a', arrow: '#d8c8a0', spirit: '#8fd4f0' }
 function projUpdate(pr, dt) {
   pr.life -= dt; if (pr.life <= 0) { pr.dead = true; return }
   pr.vy += (pr.g || 0) * dt
@@ -1233,6 +1325,7 @@ export function update(dt) {
     else return
   }
   playerUpdate(dt)
+  updateMinions(dt)
   trySpawn(dt)
   for (const m of G.mobs) mobUpdate(m, dt)
   G.mobs = G.mobs.filter(m => !m.dead)

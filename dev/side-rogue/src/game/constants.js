@@ -53,10 +53,18 @@ export const solidT = t => !!(TILES[t] && TILES[t].solid)
 export const ITEM_COL = { '土': '#7a5230', '石': '#8a8a96', '沙': '#d8b56a', '雪': '#eef6fa', '木': '#8a6238', '凝胶': '#5ad46a', '铜': '#c96f3a', '铁': '#c8c8d4', '银': '#d8dce8', '金': '#e8c04a', '魔晶': '#a06ae8', '霜晶': '#bfe8fa', '腐化矿': '#c05a8b', '陨铁': '#e8a06a', '虫壳': '#d8cf9a', '腐化组织': '#c05a8b', '冰核': '#8fd4f0', '兽皮': '#b08a5a', '火把': '#e8a03a', '药水': '#e85d8a', '引雷针': '#f0f0ff',
   '轻羽靴': '#8fd4f0', '狂战项链': '#e8604a', '嗜血指环': '#d63a5a', '荆棘护腕': '#6eb84a', '守誓护符': '#e8c04a',
   '猎人之眼': '#ffb02a', '疾行腰带': '#e8a03a', '幸运四叶草': '#5ad46a', '学者吊坠': '#5a9ae8', '守财奴钱袋': '#e8c04a',
-  '矿工手套': '#b08a5a', '磁力核心': '#a06ae8', '夜视护目镜': '#7ad4c8', '雷神之戒': '#c8a0ff', '冰霜之心': '#8fd4f0', '回复之泉': '#5ad4c8' }
+  '矿工手套': '#b08a5a', '磁力核心': '#a06ae8', '夜视护目镜': '#7ad4c8', '雷神之戒': '#c8a0ff', '冰霜之心': '#8fd4f0', '回复之泉': '#5ad4c8',
+  '铜裤': '#c96f3a', '铜靴': '#c96f3a', '皮盔': '#b08a5a', '皮靴': '#b08a5a', '银盔': '#d8dce8', '银裤': '#d8dce8', '银靴': '#d8dce8',
+  '陨铁盔': '#e8a06a', '陨铁裤': '#e8a06a', '陨铁靴': '#e8a06a',
+  '巨力护手': '#e8604a', '猎手披风': '#8a6238', '法力水晶': '#5a9ae8', '咒术法典': '#a06ae8', '冥想念珠': '#8fd4f0', '灵能护符': '#c8a0ff',
+  '唤灵铃': '#c05a8b', '巫毒图腾': '#8a3a9a', '兽群号角': '#e8c04a' }
 export const ITEM_IC = { '土': '🟫', '石': '⬜', '沙': '🟨', '雪': '❄', '木': '🪵', '凝胶': '🟢', '铜': '🟠', '铁': '⚙', '银': '⚪', '金': '🟡', '魔晶': '🔮', '霜晶': '💎', '腐化矿': '🟣', '陨铁': '☄', '虫壳': '🥚', '腐化组织': '🧠', '冰核': '🧊', '兽皮': '🟤', '火把': '🔥', '药水': '🧪', '引雷针': '🗼', '木弓': '🏹', '木剑': '🗡', '铜剑': '🗡', '铁剑': '🗡', '银剑': '🗡', '魔晶剑': '🗡', '陨铁剑': '🗡', '铁弓': '🏹', '魔晶弓': '🏹', '霜晶法杖': '🔮', '魔晶法杖': '🔮', '铜甲': '🛡', '皮甲': '🛡', '铁甲': '🛡', '银甲': '🛡', '魔晶甲': '🛡', '陨铁甲': '🛡', '铜盔': '⛑', '铁盔': '⛑', '魔晶盔': '⛑', '皮裤': '👖', '铁裤': '👖', '魔晶裤': '👖', '铁靴': '👢', '魔晶靴': '👢', '疾风靴': '👢', '矿工头盔': '⛑', '磁力戒指': '💍', '再生护符': '📿', '雷霆徽章': '⚡', '冰抗披风': '🧣', '幸运币': '🪙',
   '轻羽靴': '🪽', '狂战项链': '📿', '嗜血指环': '🩸', '荆棘护腕': '🌵', '守誓护符': '🛡', '猎人之眼': '👁', '疾行腰带': '🎗',
-  '幸运四叶草': '🍀', '学者吊坠': '📘', '守财奴钱袋': '💰', '矿工手套': '🧤', '磁力核心': '🧲', '夜视护目镜': '🥽', '雷神之戒': '⚡', '冰霜之心': '❄', '回复之泉': '💧' }
+  '幸运四叶草': '🍀', '学者吊坠': '📘', '守财奴钱袋': '💰', '矿工手套': '🧤', '磁力核心': '🧲', '夜视护目镜': '🥽', '雷神之戒': '⚡', '冰霜之心': '❄', '回复之泉': '💧',
+  '铜裤': '👖', '铜靴': '👢', '皮盔': '⛑', '皮靴': '👢', '银盔': '⛑', '银裤': '👖', '银靴': '👢',
+  '陨铁盔': '⛑', '陨铁裤': '👖', '陨铁靴': '👢',
+  '巨力护手': '🥊', '猎手披风': '🧥', '法力水晶': '🔷', '咒术法典': '📕', '冥想念珠': '📿', '灵能护符': '🔯',
+  '唤灵铃': '🔔', '巫毒图腾': '🪶', '兽群号角': '📯' }
 export const icOf = it => ITEM_IC[it] || '📦'
 export const ORES = ['铜', '铁', '银', '金', '魔晶', '霜晶', '腐化矿', '陨铁']
 export const ITEM_CAT = it => ORES.includes(it) ? '矿物' : (EQUIP_BY_ID[it] ? '装备' : (['火把', '药水', '引雷针'].includes(it) ? '消耗' : '材料'))
@@ -73,8 +81,8 @@ export const EQUIP = [
   { id: '陨铁剑', slot: 'weapon', kind: 'sword', ic: '🗡', atk: 140, mult: 1.4, range: 3.2, kb: 6.8, cost: { 陨铁: 6, 魔晶: 4 }, desc: '攻+140 · 倍率1.4 · 击退6.8' },
   { id: '铁弓', slot: 'weapon', kind: 'bow', ic: '🏹', atk: 30, mult: 1.1, kb: 2.6, cost: { 铁: 6 }, desc: '攻+30 · 弓倍率1.1 · 击退2.6' },
   { id: '魔晶弓', slot: 'weapon', kind: 'bow', ic: '🏹', atk: 60, mult: 1.25, kb: 3.2, cost: { 魔晶: 4, 金: 3 }, desc: '攻+60 · 弓倍率1.25 · 击退3.2' },
-  { id: '霜晶法杖', slot: 'weapon', kind: 'staff', ic: '🔮', atk: 40, mult: 1.2, kb: 1.6, cost: { 霜晶: 6, 冰核: 2 }, desc: '攻+40 · 法术倍率1.2 · 击退1.6' },
-  { id: '魔晶法杖', slot: 'weapon', kind: 'staff', ic: '🔮', atk: 70, mult: 1.35, kb: 2.0, cost: { 魔晶: 5, 金: 3 }, desc: '攻+70 · 法术倍率1.35 · 击退2.0' },
+  { id: '霜晶法杖', slot: 'weapon', kind: 'staff', ic: '🔮', atk: 40, mult: 1.2, kb: 1.6, manaCost: 12, cost: { 霜晶: 6, 冰核: 2 }, desc: '攻+40 · 法术倍率1.2 · 每发耗蓝12' },
+  { id: '魔晶法杖', slot: 'weapon', kind: 'staff', ic: '🔮', atk: 70, mult: 1.35, kb: 2.0, manaCost: 18, cost: { 魔晶: 5, 金: 3 }, desc: '攻+70 · 法术倍率1.35 · 每发耗蓝18' },
   { id: '铜甲', slot: 'armor', ic: '🛡', def: 30, hp: 50, cost: { 铜: 8 }, desc: '防+30 · 生命+50' },
   { id: '皮甲', slot: 'armor', ic: '🛡', def: 45, hp: 80, spd: .4, cost: { 兽皮: 6 }, desc: '防+45 · 生命+80 · 移速+0.4' },
   { id: '铁甲', slot: 'armor', ic: '🛡', def: 65, hp: 120, cost: { 铁: 10 }, desc: '防+65 · 生命+120' },
@@ -92,6 +100,17 @@ export const EQUIP = [
   { id: '疾风靴', slot: 'boots', ic: '👢', spd: 1.2, cost: { 兽皮: 4, 凝胶: 6 }, desc: '移速+1.2' },
   { id: '轻羽靴', slot: 'boots', ic: '🪽', spd: .3, jumps: 1, def: 5, cost: { 兽皮: 6, 凝胶: 10 }, desc: '二段跳（空中再跳一次） · 移速+0.3 · 防+5' },
   { id: '矿工头盔', slot: 'head', ic: '⛑', mine: .5, light: 40, cost: { 铜: 6, 火把: 4 }, desc: '挖掘+50% · 光照+40' },
+  // ---- 凑套装用的补件（铜/皮/银/陨铁各补齐 4 件）----
+  { id: '铜裤', slot: 'pants', ic: '👖', def: 16, hp: 25, cost: { 铜: 6 }, desc: '防+16 · 生命+25' },
+  { id: '铜靴', slot: 'boots', ic: '👢', def: 10, spd: .3, cost: { 铜: 5 }, desc: '防+10 · 移速+0.3' },
+  { id: '皮盔', slot: 'head', ic: '⛑', def: 12, hp: 20, spd: .15, cost: { 兽皮: 4 }, desc: '防+12 · 生命+20 · 移速+0.15' },
+  { id: '皮靴', slot: 'boots', ic: '👢', def: 8, spd: .5, cost: { 兽皮: 3 }, desc: '防+8 · 移速+0.5' },
+  { id: '银盔', slot: 'head', ic: '⛑', def: 48, hp: 85, cost: { 银: 6 }, desc: '防+48 · 生命+85' },
+  { id: '银裤', slot: 'pants', ic: '👖', def: 58, hp: 110, cost: { 银: 7 }, desc: '防+58 · 生命+110' },
+  { id: '银靴', slot: 'boots', ic: '👢', def: 26, spd: .9, cost: { 银: 5 }, desc: '防+26 · 移速+0.9' },
+  { id: '陨铁盔', slot: 'head', ic: '⛑', def: 90, hp: 180, cost: { 陨铁: 4, 银: 4 }, desc: '防+90 · 生命+180' },
+  { id: '陨铁裤', slot: 'pants', ic: '👖', def: 105, hp: 240, cost: { 陨铁: 5, 银: 5 }, desc: '防+105 · 生命+240' },
+  { id: '陨铁靴', slot: 'boots', ic: '👢', def: 55, spd: 1.1, cost: { 陨铁: 4, 银: 3 }, desc: '防+55 · 移速+1.1' },
   // ---- 饰品：能力向 ----
   { id: '狂战项链', slot: 'acc', ic: '📿', dmg: .2, cost: { 铁: 5, 凝胶: 6 }, desc: '所有伤害+20%' },
   { id: '嗜血指环', slot: 'acc', ic: '🩸', lifesteal: .12, cost: { 腐化组织: 4, 银: 4 }, desc: '命中回复伤害 12% 生命' },
@@ -112,9 +131,79 @@ export const EQUIP = [
   { id: '再生护符', slot: 'acc', ic: '📿', regen: 18, cost: { 凝胶: 8, 冰核: 2 }, desc: '脱战回血+18/s' },
   { id: '雷霆徽章', slot: 'acc', ic: '⚡', storm: .25, resist: .5, cost: { 金: 4, 魔晶: 2 }, desc: '雷暴伤害+25% · 雷击减伤50%' },
   { id: '冰抗披风', slot: 'acc', ic: '🧣', cold: 1, def: 20, cost: { 霜晶: 6, 兽皮: 4 }, desc: '免疫暴雪减速 · 防+20' },
-  { id: '幸运币', slot: 'acc', ic: '🪙', luck: .15, cost: { 金: 6, 银: 4 }, desc: '掉落率+15%' }
+  { id: '幸运币', slot: 'acc', ic: '🪙', luck: .15, cost: { 金: 6, 银: 4 }, desc: '掉落率+15%' },
+  // ---- 饰品：职业向（近战 / 远程 / 法术 / 召唤）----
+  { id: '巨力护手', slot: 'acc', ic: '🥊', melee: .18, cost: { 铁: 8, 凝胶: 6 }, desc: '近战伤害+18%' },
+  { id: '猎手披风', slot: 'acc', ic: '🧥', ranged: .18, spd: .3, cost: { 兽皮: 8, 银: 3 }, desc: '远程伤害+18% · 移速+0.3' },
+  { id: '法力水晶', slot: 'acc', ic: '🔷', mana: 60, manaRegen: 2, cost: { 魔晶: 3, 银: 4 }, desc: '法力上限+60 · 回蓝+2/s' },
+  { id: '咒术法典', slot: 'acc', ic: '📕', magic: .15, mana: 30, cost: { 魔晶: 3, 腐化组织: 3 }, desc: '法术伤害+15% · 法力+30' },
+  { id: '冥想念珠', slot: 'acc', ic: '📿', manaRegen: 3, mana: 40, cost: { 冰核: 2, 魔晶: 2 }, desc: '回蓝+3/s · 法力+40' },
+  { id: '灵能护符', slot: 'acc', ic: '🔯', magic: .1, mana: 50, manaRegen: 1, cost: { 霜晶: 4, 魔晶: 2 }, desc: '法术伤害+10% · 法力+50 · 回蓝+1/s' },
+  { id: '唤灵铃', slot: 'acc', ic: '🔔', summon: .2, minions: 1, cost: { 腐化组织: 3, 银: 5 }, desc: '召唤灵体×1 · 召唤伤害+20%' },
+  { id: '巫毒图腾', slot: 'acc', ic: '🪶', summon: .15, minions: 1, cost: { 兽皮: 6, 腐化组织: 3 }, desc: '召唤灵体×1 · 召唤伤害+15%' },
+  { id: '兽群号角', slot: 'acc', ic: '📯', summon: .25, minions: 1, hp: 60, cost: { 兽皮: 8, 冰核: 2 }, desc: '召唤灵体×1 · 召唤伤害+25% · 生命+60' }
 ]
 export const EQUIP_BY_ID = Object.fromEntries(EQUIP.map(e => [e.id, e]))
+
+// ---- 套装：只统计 头/甲/裤/鞋 四件，按件数解锁档位（2/3/4 件，逐档累计）----
+// add 里的 key 与装备词条同一套（def/hp/spd/… + melee/ranged/magic/summon/mana/manaRegen/minions）
+export const SETS = [
+  {
+    id: 'copper', name: '铜卫', col: '#c96f3a', role: '近战·入门',
+    pieces: ['铜甲', '铜盔', '铜裤', '铜靴'],
+    tiers: [
+      { n: 2, desc: '生命+80', add: { hp: 80 } },
+      { n: 3, desc: '近战伤害+12%', add: { melee: .12 } },
+      { n: 4, desc: '防御+20', add: { def: 20 } }
+    ]
+  },
+  {
+    id: 'hide', name: '猎手', col: '#b08a5a', role: '远程·轻装',
+    pieces: ['皮甲', '皮裤', '皮盔', '皮靴'],
+    tiers: [
+      { n: 2, desc: '移速+0.4', add: { spd: .4 } },
+      { n: 3, desc: '远程伤害+15%', add: { ranged: .15 } },
+      { n: 4, desc: '远程伤害+10% · 掉落+15%', add: { ranged: .1, luck: .15 } }
+    ]
+  },
+  {
+    id: 'iron', name: '铁卫', col: '#c8c8d4', role: '近战·均衡',
+    pieces: ['铁甲', '铁盔', '铁裤', '铁靴'],
+    tiers: [
+      { n: 2, desc: '防御+20', add: { def: 20 } },
+      { n: 3, desc: '近战伤害+20%', add: { melee: .2 } },
+      { n: 4, desc: '近战伤害+15% · 生命+80', add: { melee: .15, hp: 80 } }
+    ]
+  },
+  {
+    id: 'silver', name: '银誓', col: '#d8dce8', role: '召唤·续航',
+    pieces: ['银甲', '银盔', '银裤', '银靴'],
+    tiers: [
+      { n: 2, desc: '生命+120', add: { hp: 120 } },
+      { n: 3, desc: '召唤伤害+20%', add: { summon: .2 } },
+      { n: 4, desc: '召唤灵体+1 · 召唤伤害+15%', add: { minions: 1, summon: .15 } }
+    ]
+  },
+  {
+    id: 'crystal', name: '魔晶', col: '#a06ae8', role: '法术·爆发',
+    pieces: ['魔晶甲', '魔晶盔', '魔晶裤', '魔晶靴'],
+    tiers: [
+      { n: 2, desc: '法力上限+60', add: { mana: 60 } },
+      { n: 3, desc: '法术伤害+25%', add: { magic: .25 } },
+      { n: 4, desc: '法术伤害+20% · 回蓝+2/s', add: { magic: .2, manaRegen: 2 } }
+    ]
+  },
+  {
+    id: 'meteor', name: '陨铁', col: '#e8a06a', role: '近战·坦克',
+    pieces: ['陨铁甲', '陨铁盔', '陨铁裤', '陨铁靴'],
+    tiers: [
+      { n: 2, desc: '防御+40', add: { def: 40 } },
+      { n: 3, desc: '生命+250', add: { hp: 250 } },
+      { n: 4, desc: '近战伤害+30% · 减伤8%', add: { melee: .3, guard: .08 } }
+    ]
+  }
+]
+export const SET_BY_ID = Object.fromEntries(SETS.map(s => [s.id, s]))
 
 export const RECIPES = [
   { id: 'torch', name: '火把', ic: '🔥', cat: '消耗', cost: { 木: 1, 凝胶: 1 }, give: { 火把: 3 }, repeat: 1, desc: '×3 · 照亮洞穴' },
@@ -124,7 +213,7 @@ export const RECIPES = [
   { id: 'pick4', name: '魔晶镐', ic: '⛏', cat: '工具', cost: { 魔晶: 6, 金: 3 }, pickTier: 4, desc: '挖 陨铁' },
   { id: 'rod', name: '引雷针', ic: '🗼', cat: '工具', cost: { 金: 6, 魔晶: 4 }, give: { 引雷针: 1 }, repeat: 1, desc: '雷暴天召唤 Boss' },
   // 装备类可重复打造（品质 + 随机词条每件不同，用材料刷装）
-  ...EQUIP.map(e => ({ id: e.id, name: e.id, ic: e.ic, cat: e.slot === 'weapon' ? '武器' : (e.slot === 'armor' ? '护甲' : '饰品'), cost: e.cost, give: { [e.id]: 1 }, repeat: 1, desc: e.desc }))
+  ...EQUIP.map(e => ({ id: e.id, name: e.id, ic: e.ic, cat: e.slot === 'weapon' ? '武器' : (['armor', 'head', 'pants', 'boots'].includes(e.slot) ? '护甲' : '饰品'), cost: e.cost, give: { [e.id]: 1 }, repeat: 1, desc: e.desc, set: (SETS.find(s => s.pieces.includes(e.id)) || {}).name }))
 ]
 
 export const MOBS = {
@@ -176,9 +265,9 @@ export const lvCap = stage => 20 + stage * 10   // Boss 进度瓶颈：一 Boss 
 export const xpOf = (lv, elite) => lv * 12 * (elite ? 3 : 1)
 
 /** 生成带品质词条的装备 id（q=1 返回原 id）；武器/护甲/头/裤/鞋/饰品通用，动态注册 */
-export const STAT_LABEL = { atk: '攻', def: '防', hp: '生命', spd: '移速', mine: '挖掘', magnet: '拾取', regen: '回血', light: '光照', storm: '雷伤', resist: '雷抗', luck: '掉落', dmg: '增伤', lifesteal: '吸血', thorns: '反伤', guard: '减伤', xp: '经验', gold: '金币' }
-const PCT_KEYS = ['mine', 'dmg', 'lifesteal', 'thorns', 'guard', 'xp', 'gold', 'luck', 'storm', 'resist']
-const NUM_KEYS = ['atk', 'def', 'hp', 'spd', 'magnet', 'regen', 'light']
+export const STAT_LABEL = { atk: '攻', def: '防', hp: '生命', spd: '移速', mine: '挖掘', magnet: '拾取', regen: '回血', light: '光照', storm: '雷伤', resist: '雷抗', luck: '掉落', dmg: '增伤', lifesteal: '吸血', thorns: '反伤', guard: '减伤', xp: '经验', gold: '金币', melee: '近战', ranged: '远程', magic: '法术', summon: '召唤', mana: '法力', manaRegen: '回蓝' }
+const PCT_KEYS = ['mine', 'dmg', 'lifesteal', 'thorns', 'guard', 'xp', 'gold', 'luck', 'storm', 'resist', 'melee', 'ranged', 'magic', 'summon']
+const NUM_KEYS = ['atk', 'def', 'hp', 'spd', 'magnet', 'regen', 'light', 'mana', 'manaRegen']
 
 // ---- 随机词条池：品质 2 起，每级 +1 条（最多 4 条），全部真实参与 recalcStats ----
 // pct=按百分比显示，dec=保留 1 位，其余取整
@@ -199,7 +288,13 @@ export const AFFIXES = [
   { key: 'gold', name: '金币', lo: .1, hi: .3, pct: 1 },
   { key: 'luck', name: '掉落', lo: .05, hi: .15, pct: 1 },
   { key: 'storm', name: '雷伤', lo: .1, hi: .3, pct: 1 },
-  { key: 'resist', name: '雷抗', lo: .05, hi: .15, pct: 1 }
+  { key: 'resist', name: '雷抗', lo: .05, hi: .15, pct: 1 },
+  { key: 'melee', name: '近战', lo: .05, hi: .16, pct: 1 },
+  { key: 'ranged', name: '远程', lo: .05, hi: .16, pct: 1 },
+  { key: 'magic', name: '法术', lo: .05, hi: .16, pct: 1 },
+  { key: 'summon', name: '召唤', lo: .05, hi: .16, pct: 1 },
+  { key: 'mana', name: '法力', lo: 15, hi: 40, int: 1 },
+  { key: 'manaRegen', name: '回蓝', lo: .4, hi: 1.2, dec: 1 }
 ]
 /** 词条强度系数：q=2 起 1 / 1.5 / 2.1 / 2.8 倍 */
 const AFFIX_MUL = [0, 0, 1, 1.5, 2.1, 2.8]
@@ -243,7 +338,7 @@ export function equipQ(baseId, q, seed) {
     }
     for (const k of NUM_KEYS) {
       if (!base[k]) continue
-      e[k] = k === 'spd' || k === 'magnet' ? +(base[k] * m).toFixed(1) : Math.round(base[k] * m)
+      e[k] = k === 'spd' || k === 'magnet' || k === 'manaRegen' ? +(base[k] * m).toFixed(1) : Math.round(base[k] * m)
       parts.push(STAT_LABEL[k] + '+' + e[k])
     }
     if (base.jumps) { e.jumps = base.jumps; parts.push('二段跳') }
@@ -314,5 +409,9 @@ export const SHOP = [
   { id: 's_life', name: '嗜血指环', ic: '🩸', price: 300, give: { 嗜血指环: 1 }, desc: '命中回复伤害12%生命（饰品）' },
   { id: 's_guard', name: '守誓护符', ic: '🛡', price: 280, give: { 守誓护符: 1 }, desc: '受伤-18% · 生命+80（饰品）' },
   { id: 's_xp', name: '学者吊坠', ic: '📘', price: 200, give: { 学者吊坠: 1 }, desc: '经验+35%（饰品）' },
-  { id: 's_gold', name: '守财奴钱袋', ic: '💰', price: 220, give: { 守财奴钱袋: 1 }, desc: '金币+50%（饰品）' }
+  { id: 's_gold', name: '守财奴钱袋', ic: '💰', price: 220, give: { 守财奴钱袋: 1 }, desc: '金币+50%（饰品）' },
+  { id: 's_ironpants', name: '铁裤', ic: '👖', price: 130, give: { 铁裤: 1 }, desc: '防+42 · 生命+80（凑铁卫套）' },
+  { id: 's_ironboots', name: '铁靴', ic: '👢', price: 110, give: { 铁靴: 1 }, desc: '防+16 · 移速+0.6（凑铁卫套）' },
+  { id: 's_mana', name: '法力水晶', ic: '🔷', price: 260, give: { 法力水晶: 1 }, desc: '法力+60 · 回蓝+2/s（饰品）' },
+  { id: 's_bell', name: '唤灵铃', ic: '🔔', price: 320, give: { 唤灵铃: 1 }, desc: '召唤灵体×1 · 召唤伤害+20%（饰品）' }
 ]

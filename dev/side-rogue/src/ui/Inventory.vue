@@ -3,7 +3,7 @@ import { computed, ref, onMounted } from 'vue'
 import { NModal, NButton, NTag } from 'naive-ui'
 import { store, RECIPES, EQUIP_BY_ID, toast } from '../store.js'
 import { craft, equip, ensureBar, selectSlot, setBarItem, resetBar, dropItem } from '../game/game.js'
-import { ITEM_COL, ITEM_CAT } from '../game/constants.js'
+import { ITEM_COL, ITEM_CAT, SETS } from '../game/constants.js'
 import { iconUrl, recipeIcon } from '../game/icons.js'
 import { useSlotDrag } from './useSlotDrag.js'
 const props = defineProps({ show: Boolean })
@@ -93,6 +93,11 @@ function tipShow(e, id, count) {
     // 基础属性 + 品质尾 一行一条，随机词条单独加 ◆ 前缀高亮
     lines = (eq.baseDesc || eq.desc).split(' · ').map(t => ({ t }))
     if (eq.affix && eq.affix.length) for (const a of eq.affix) lines.push({ t: '◆ ' + a, a: 1 })
+    const st = setOf(id)
+    if (st) {
+      const t = st.tiers.map((x, i) => x.n + '件 ' + x.desc).join(' · ')
+      lines.push({ t: '【' + st.name + '套·' + st.role + '】' + t, a: 2 })
+    }
   } else {
     lines = [{ t: ITEM_CAT(id) + (count ? ' ×' + count : '') }]
   }
@@ -118,6 +123,9 @@ function tipCraft(e, r) {
 }
 function tipMove(e) { if (tip.value) placeTip(e.clientX, e.clientY) }
 function tipHide() { tip.value = null }
+/** 物品属于哪套套装（按 base id 匹配，带品质后缀的也能认出来） */
+function setOf(id) { const b = (id || '').split('@')[0]; return SETS.find(s => s.pieces.includes(b)) || null }
+function pct(n) { return (n >= 0 ? '+' : '') + n + '%' }
 const heldName = computed(() => {
   const s = store.slots.find(o => o.sel)
   return s && s.id && s.weapon ? s.name : ''
@@ -201,7 +209,27 @@ function doCraft(r) { craft(r.id) }
                     <span>👟{{ store.stats.spd }}</span><span>⛏{{ store.stats.mine }}(T{{ store.pickTier }})</span>
                     <span>🧲{{ store.stats.pick }}</span><span>🔆{{ store.stats.light }}</span>
                   </div>
-                  <div class="eqheld">手持武器：<b>{{ heldName || '空手' }}</b></div>
+                  <div class="statsum dmgsum">
+                    <span class="s-melee">近战 {{ pct(store.stats.melee) }}</span>
+                    <span class="s-ranged">远程 {{ pct(store.stats.ranged) }}</span>
+                    <span class="s-magic">法术 {{ pct(store.stats.magic) }}</span>
+                    <span class="s-summon">召唤 {{ pct(store.stats.summon) }}</span>
+                    <span class="s-mana">🔵法力 {{ store.mana }}/{{ store.stats.mana }}</span>
+                    <span>💧回蓝 {{ store.stats.manaRegen }}/s</span>
+                  </div>
+                  <div v-if="store.sets.length" class="setlist">
+                    <div v-for="s in store.sets" :key="s.id" class="setrow" :style="{ borderLeftColor: s.col }">
+                      <div class="sethead">
+                        <b :style="{ color: s.col }">{{ s.name }}·{{ s.role }}</b>
+                        <span class="setcnt">{{ s.have }}/{{ s.need }}</span>
+                        <span class="setpips"><i v-for="n in s.need" :key="n" :class="{ on: n <= s.have }"></i></span>
+                      </div>
+                      <div class="settiers">
+                        <span v-for="t in s.tiers" :key="t.n" class="settier" :class="{ on: t.on }">{{ t.n }}件 {{ t.desc }}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="eqheld">手持武器：<b>{{ heldName || '空手' }}</b><span v-if="store.minions" class="miniontip"> · 👻灵体×{{ store.minions }}</span></div>
                 </div>
               </div>
             </div>
@@ -236,6 +264,7 @@ function doCraft(r) { craft(r.id) }
                     <div class="rtop">
                       <img class="iimg ric" :src="recipeIcon(r)" alt="">
                       <span class="rname">{{ r.name }}</span>
+                      <NTag v-if="r.set" size="tiny" type="warning">{{ r.set }}</NTag>
                       <NTag v-if="!r.repeat && store.owned[r.id]" size="tiny" type="success">已有</NTag>
                     </div>
                     <div class="rdesc">{{ r.desc }}</div>
@@ -272,7 +301,7 @@ function doCraft(r) { craft(r.id) }
     <Teleport to="body">
       <div v-if="tip" ref="tipEl" class="itemtip" :style="{ left: tip.x + 'px', top: tip.y + 'px' }">
         <div class="tname" :style="{ color: tip.col }">{{ tip.name }}</div>
-        <div v-for="(l, i) in tip.lines" :key="i" class="tline" :class="{ affix: l.a }">{{ l.t }}</div>
+        <div v-for="(l, i) in tip.lines" :key="i" class="tline" :class="{ affix: l.a === 1, set: l.a === 2 }">{{ l.t }}</div>
         <div v-if="tip.hint" class="thint">{{ tip.hint }}</div>
       </div>
     </Teleport>
