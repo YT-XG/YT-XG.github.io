@@ -134,6 +134,7 @@ export default class GameScene extends Phaser.Scene {
       wipe: () => clearSave(),
       tp: (x, y) => { G_.player.x = x; G_.player.y = y; G_.player.vx = 0; G_.player.vy = 0 },
       give: (it, n) => game.giveItem(it, n),
+      drop: (it, n) => game.dropItem(it, n),
       craft: id => craft(id),
       setWeather: t => { G_.weather.type = t; G_.weather.t = 60 },
       summon: n => game.summonBoss(n, G_.player.x + 6, G_.player.y),

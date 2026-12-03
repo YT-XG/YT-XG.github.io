@@ -78,6 +78,7 @@ export function applySave(s) {
   }
   if (d.equip) {
     // 旧档迁移：单甲槽 + 双饰品 → 头/甲/裤/鞋 + 5 饰品；旧饰品里的头盔/靴子归位到对应装备槽
+    registerSavedWeapons({ inv: d.inv, bar: d.bar, equip: d.equip })   // 先注册旧档里的品质 id，归位时才能读到 slot
     const eq = { head: null, armor: null, pants: null, boots: null, acc: [null, null, null, null, null] }
     for (const k of ['head', 'armor', 'pants', 'boots']) if (d.equip[k]) eq[k] = d.equip[k]
     for (const id of (d.equip.acc || [])) {

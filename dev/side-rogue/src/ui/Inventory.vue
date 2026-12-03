@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref, onMounted } from 'vue'
 import { NModal, NButton, NTag } from 'naive-ui'
-import { store, RECIPES, EQUIP_BY_ID } from '../store.js'
-import { craft, equip, ensureBar, selectSlot, setBarItem, resetBar } from '../game/game.js'
+import { store, RECIPES, EQUIP_BY_ID, toast } from '../store.js'
+import { craft, equip, ensureBar, selectSlot, setBarItem, resetBar, dropItem } from '../game/game.js'
 import { ITEM_COL, ITEM_CAT } from '../game/constants.js'
 import { iconUrl, recipeIcon } from '../game/icons.js'
 import { useSlotDrag } from './useSlotDrag.js'
@@ -23,6 +23,35 @@ function tapItem(id) {
 const bar = useSlotDrag({ onItemTap: tapItem })
 // 兼容旧的 __setTab 探针钩子（现在只有一页，切了就打开背包）
 onMounted(() => { window.__setTab = v => { if (v) emit('update:show', true) } })
+
+// ---- 丢弃：右键丢 1 个 / Shift+右键丢整叠 / 触屏长按 620ms 丢 1 个（丢到脚下，可捡回）----
+let lpTimer = null, lpFired = false
+const downAt = { x: 0, y: 0 }
+function doDrop(it, n, e) {
+  if (!it) return
+  const num = e && e.shiftKey ? it.v : (n || 1)
+  const got = dropItem(it.k, num)
+  if (got > 0) { tipHide(); toast('丢弃 ' + dispName(it.k) + ' ×' + got + ' · 可走过去捡回') }
+}
+function itemDown(it, e) {
+  if (!it || (e.button !== undefined && e.button !== 0)) return   // 右键交给 contextmenu 丢弃，不启动拖拽
+  lpFired = false; downAt.x = e.clientX; downAt.y = e.clientY
+  bar.downItem(it.k, e, iconUrl(it.k))
+  if (e.pointerType === 'touch') {
+    clearTimeout(lpTimer)
+    lpTimer = setTimeout(() => { lpTimer = null; lpFired = true; doDrop(it, 1) }, 620)
+  }
+}
+function itemMove(e) {
+  if (lpTimer && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 8) { clearTimeout(lpTimer); lpTimer = null }
+  tipMove(e); bar.over(e)
+}
+function itemUp(e) {
+  clearTimeout(lpTimer); lpTimer = null
+  if (lpFired) { lpFired = false; bar.cancel(); return }
+  bar.up(e)
+}
+function itemCancel() { clearTimeout(lpTimer); lpTimer = null; lpFired = false; bar.cancel() }
 
 // ---- 装备：头/甲/裤/鞋 4 格 + 饰品 5 格 ----
 const eqSlots = computed(() => [
@@ -59,9 +88,20 @@ function placeTip(ax, ay) {
 function tipShow(e, id, count) {
   if (!id) { tip.value = null; return }
   const eq = EQUIP_BY_ID[id]
-  const lines = eq ? eq.desc.split(' · ') : [ITEM_CAT(id) + (count ? ' ×' + count : '')]
+  let lines
+  if (eq) {
+    // 基础属性 + 品质尾 一行一条，随机词条单独加 ◆ 前缀高亮
+    lines = (eq.baseDesc || eq.desc).split(' · ').map(t => ({ t }))
+    if (eq.affix && eq.affix.length) for (const a of eq.affix) lines.push({ t: '◆ ' + a, a: 1 })
+  } else {
+    lines = [{ t: ITEM_CAT(id) + (count ? ' ×' + count : '') }]
+  }
   const ax = e.clientX, ay = e.clientY
-  tip.value = { x: 0, y: 0, name: dispName(id) + (count ? ' ×' + count : ''), col: (eq && eq.col) || ITEM_COL[id] || '#e8ecf4', lines }
+  const tipHint = (eq && eq.slot === 'weapon' && eq.affix && eq.affix.length ? '词条手持生效 · ' : '') + '右键丢 1 个 · Shift+右键丢整叠 · 触屏长按丢弃'
+  tip.value = {
+    x: 0, y: 0, name: dispName(id) + (count ? ' ×' + count : ''), col: (eq && eq.col) || ITEM_COL[id] || '#e8ecf4', lines,
+    hint: tipHint
+  }
   placeTip(ax, ay)
   requestAnimationFrame(() => placeTip(ax, ay))
 }
@@ -69,7 +109,10 @@ function tipCraft(e, r) {
   const id = r.give ? Object.keys(r.give)[0] : null
   const eq = id && EQUIP_BY_ID[id]
   const ax = e.clientX, ay = e.clientY
-  tip.value = { x: 0, y: 0, name: r.name, col: '#e8ecf4', lines: [r.desc, eq ? '合成随机品质' : ''].filter(Boolean) }
+  tip.value = {
+    x: 0, y: 0, name: r.name, col: '#e8ecf4',
+    lines: [r.desc, eq ? '合成随机品质 + 随机词条（品质越高词条越多）' : ''].filter(Boolean).map(t => ({ t }))
+  }
   placeTip(ax, ay)
   requestAnimationFrame(() => placeTip(ax, ay))
 }
@@ -164,13 +207,14 @@ function doCraft(r) { craft(r.id) }
             </div>
 
             <div class="ipanel">
-              <div class="ghead">背包 <span class="gsub">拖到快捷栏使用 · 拖到装备格装备</span></div>
+              <div class="ghead">背包 <span class="gsub">拖到快捷栏使用 · 拖到装备格装备 · 右键丢 1 个（Shift 整叠）· 触屏长按丢弃</span></div>
               <div class="baggrid" data-invdrop="1">
                 <div v-for="(it, i) in bagCells" :key="i" class="bagcell" :class="{ empty: !it, dragging: it && bar.src.value && bar.src.value.t === 'item' && bar.src.value.id === it.k }"
                      :data-item="it ? it.k : ''" :title="it ? dispName(it.k) + ' ×' + it.v + (eqDesc(it.k) ? ' · ' + eqDesc(it.k) : '') : ''"
                      :style="it && EQUIP_BY_ID[it.k] && EQUIP_BY_ID[it.k].col ? { borderColor: EQUIP_BY_ID[it.k].col } : null"
-                     @pointerenter="it && tipShow($event, it.k, it.v)" @pointermove="tipMove($event); bar.over($event)" @pointerleave="tipHide" @pointerdown.capture="tipHide"
-                     @pointerdown="it && bar.downItem(it.k, $event, iconUrl(it.k))" @pointerup="bar.up($event)" @pointercancel="bar.cancel()">
+                     @pointerenter="it && tipShow($event, it.k, it.v)" @pointermove="itemMove($event)" @pointerleave="tipHide" @pointerdown.capture="tipHide"
+                     @pointerdown="itemDown(it, $event)" @pointerup="itemUp($event)" @pointercancel="itemCancel()"
+                     @contextmenu.prevent="it && doDrop(it, 1, $event)">
                   <template v-if="it">
                     <img class="iimg bag" :src="iconUrl(it.k)" alt="">
                     <span class="bnum">{{ it.v }}</span>
@@ -228,7 +272,8 @@ function doCraft(r) { craft(r.id) }
     <Teleport to="body">
       <div v-if="tip" ref="tipEl" class="itemtip" :style="{ left: tip.x + 'px', top: tip.y + 'px' }">
         <div class="tname" :style="{ color: tip.col }">{{ tip.name }}</div>
-        <div v-for="(l, i) in tip.lines" :key="i" class="tline">{{ l }}</div>
+        <div v-for="(l, i) in tip.lines" :key="i" class="tline" :class="{ affix: l.a }">{{ l.t }}</div>
+        <div v-if="tip.hint" class="thint">{{ tip.hint }}</div>
       </div>
     </Teleport>
   </NModal>

@@ -81,6 +81,7 @@ export function setBarItem(i, id) {
   if (id && id !== PICK_ID && !(p.inv[id] > 0)) { hooks.toast('背包里没有 ' + id); return false }
   p.bar[i] = id || null
   p.mineT = null; p.mineP = 0
+  recalcStats()
   sfx('pickup'); hooks.save()
   return true
 }
@@ -91,6 +92,7 @@ export function resetBar() {
   const bar = [...DEFAULT_BAR]
   for (const id of cur) if (!bar.includes(id)) { const i = bar.indexOf(null); if (i >= 0) bar[i] = id }
   p.bar = bar; p.mineT = null; p.mineP = 0
+  recalcStats()
   sfx('pickup'); hooks.toast('快捷栏已恢复默认布局'); hooks.save()
 }
 export function moveSlot(from, to) {
@@ -100,6 +102,7 @@ export function moveSlot(from, to) {
   if (p.sel === from) p.sel = to
   else if (p.sel === to) p.sel = from
   p.mineT = null; p.mineP = 0
+  recalcStats()
   sfx('pickup'); hooks.save()
 }
 /** 背包里有没有某类武器（弓/法杖…）：手持格或背包里都算 */
@@ -139,16 +142,20 @@ export function recalcStats() {
   const p = G.player
   let atk = p.baseAtk, def = p.baseDef, hp = p.baseHpMax, spd = 0, mine = 0, light = 0, regen = 0, mag = 0, storm = 0, resist = 0, cold = false, luck = 0
   let dmg = 0, lifesteal = 0, thorns = 0, guard = 0, xp = 1, gold = 1, jumps = 0
-  // 武器不再占装备位：攻击力由「手持武器」在出手时叠加，这里只算护甲 / 饰品
-  for (const id of [p.equip.head, p.equip.armor, p.equip.pants, p.equip.boots, ...p.equip.acc]) {
-    if (!id) continue
-    const e = EQUIP_BY_ID[id]; if (!e) continue
-    atk += e.atk || 0; def += e.def || 0; hp += e.hp || 0; spd += e.spd || 0; mine += e.mine || 0
+  // 武器不再占装备位：攻击力由「手持武器」在出手时叠加（含其攻击词条），这里只吃护甲/饰品 + 手持武器的其余词条
+  const eat = e => {
+    if (!e) return
+    def += e.def || 0; hp += e.hp || 0; spd += e.spd || 0; mine += e.mine || 0
     light += e.light || 0; regen += e.regen || 0; mag += e.magnet || 0; storm += e.storm || 0
     resist += e.resist || 0; cold = cold || !!e.cold; luck += e.luck || 0
     dmg += e.dmg || 0; lifesteal += e.lifesteal || 0; thorns += e.thorns || 0; guard += e.guard || 0
     xp *= 1 + (e.xp || 0); gold *= 1 + (e.gold || 0); jumps += e.jumps || 0
   }
+  for (const id of [p.equip.head, p.equip.armor, p.equip.pants, p.equip.boots, ...p.equip.acc]) eat(EQUIP_BY_ID[id])
+  // 手持武器：拿在手上才吃词条（生命词条不给武器，避免切枪刷血）
+  const held = p.bar && p.bar[p.sel]
+  const he = held && held !== PICK_ID ? EQUIP_BY_ID[held] : null
+  if (he && he.slot === 'weapon') eat(he)
   p.atk = atk; p.def = def
   const oldMax = p.hpMax
   p.hpMax = hp
@@ -232,10 +239,40 @@ export function ring(x, y, col, r0 = .3, vr = 10, life = .38, w = 2.5) {
 }
 export function flash(col, a) { G.flashCol = col; G.flash = Math.max(G.flash, a) }
 export function addFloat(x, y, txt, col) { G.floats.push({ x, y, txt, col, t: 1 }) }
-export function spawnDrop(x, y, item, n) {
+export function spawnDrop(x, y, item, n, noPick, vx) {
   if (!item || n <= 0) return
   if (G.drops.length > 80) G.drops.shift()
-  G.drops.push({ x, y, vx: (R() - .5) * 4, vy: -4 - R() * 3, item, n, t: 0 })
+  G.drops.push({ x, y, vx: vx === undefined ? (R() - .5) * 4 : vx, vy: -4 - R() * 3, item, n, t: 0, noPick: noPick || 0 })
+}
+/** 背包丢弃：朝面朝方向抛出，1.6 秒内不会被吸取/拾取（走过去能捡回） */
+export function dropItem(id, n = 1) {
+  const p = G.player
+  if (!p || !id) return 0
+  const have = p.inv[id] || 0
+  const num = Math.min(n > 0 ? n : have, have)
+  if (num <= 0) { hooks.toast('背包里没有 ' + id); return 0 }
+  p.inv[id] -= num
+  if (p.inv[id] <= 0) delete p.inv[id]
+  // 背包里已清空 → 快捷栏同名格一并移除
+  if (!(p.inv[id] > 0)) {
+    for (let i = 0; i < (p.bar || []).length; i++) if (p.bar[i] === id) { p.bar[i] = null; if (p.sel === i) { p.mineT = null; p.mineP = 0 } }
+    recalcStats()
+  }
+  const dir = p.face || 1
+  spawnDrop(p.x + dir * .5, p.y - p.h / 2, id, num, 1.6, dir * 5.2)
+  const nm = dispItem(id)
+  hooks.toast('丢弃 ' + nm + ' ×' + num + '（可走过去捡回）')
+  addFloat(p.x, p.y - p.h / 2 - .6, '-' + num + ' ' + nm, '#9aa4b4')
+  smoke(p.x + dir * .5, p.y - .4, 2, '#8a8a96')
+  sfx('pickup')
+  hooks.save()
+  return num
+}
+/** 显示名：带品质后缀（保留 @ 前的本体名） */
+export function dispItem(id) {
+  const e = EQUIP_BY_ID[id]
+  if (e && e.q) return id.split('@')[0] + '·' + ['普通', '精良', '稀有', '史诗', '传说'][e.q - 1]
+  return id
 }
 export function giveItem(item, n) { const p = G.player; p.inv[item] = (p.inv[item] || 0) + n }
 
@@ -436,6 +473,7 @@ export function selectSlot(i) {
   const p = G.player
   if (i < 0 || i >= HOTBAR_SIZE) return
   p.sel = i; p.mineT = null; p.mineP = 0
+  recalcStats()   // 手持武器换了 → 它的词条跟着生效/失效
 }
 export function craft(id) {
   const p = G.player, rc = RECIPES.find(r => r.id === id); if (!rc) return
@@ -450,7 +488,11 @@ export function craft(id) {
     if (EQUIP_BY_ID[k]) {
       const q = 1 + (R() * 5 | 0)
       id = equipQ(k, q)
-      if (q > 1) hooks.toast('合成 ' + k + '·' + QUALITY[q - 1].name + '！', true)
+      if (q > 1) {
+        const e = EQUIP_BY_ID[id]
+        const af = e.affix && e.affix.length ? '（' + e.affix.slice(0, 2).join(' · ') + (e.affix.length > 2 ? '…' : '') + '）' : ''
+        hooks.toast('合成 ' + k + '·' + QUALITY[q - 1].name + af + '！', true)
+      }
     }
     if (!madeId) madeId = id
     p.inv[id] = (p.inv[id] || 0) + v
@@ -1201,15 +1243,17 @@ export function update(dt) {
   const p = G.player
   for (const d of G.drops) {
     d.t += dt
+    if (d.noPick > 0) d.noPick -= dt
+    const canPick = !p.dead && !(d.noPick > 0)
     const dd = dist(d.x, d.y, p.x, p.y)
-    if (dd < p.pickR && !p.dead) { d.x += (p.x - d.x) * 10 * dt; d.y += (p.y - d.y) * 10 * dt; d.vx = 0; d.vy = 0 }
+    if (dd < p.pickR && canPick) { d.x += (p.x - d.x) * 10 * dt; d.y += (p.y - d.y) * 10 * dt; d.vx = 0; d.vy = 0 }
     else {
       d.vy += GRAV * .6 * dt
       const nx = d.x + d.vx * dt, ny = d.y + d.vy * dt
       if (!solidAt(Math.floor(nx), Math.floor(d.y))) d.x = nx; else d.vx *= -.4
       if (!solidAt(Math.floor(d.x), Math.floor(ny + .2))) d.y = ny; else { d.vy = 0; d.vx *= .7 }
     }
-    if (dd < 1.2 && !p.dead) { d.dead = true; giveItem(d.item, d.n); addFloat(p.x, p.y - 1.2, '+' + d.n + ' ' + d.item, ITEM_COL[d.item]); sfx('pickup') }
+    if (dd < 1.2 && canPick) { d.dead = true; giveItem(d.item, d.n); addFloat(p.x, p.y - 1.2, '+' + d.n + ' ' + d.item, ITEM_COL[d.item]); sfx('pickup') }
     if (d.t > 60) d.dead = true
   }
   G.drops = G.drops.filter(d => !d.dead)

@@ -123,7 +123,8 @@ export const RECIPES = [
   { id: 'pick3', name: '铁镐', ic: '⛏', cat: '工具', cost: { 铁: 8 }, pickTier: 3, desc: '挖 金/魔晶' },
   { id: 'pick4', name: '魔晶镐', ic: '⛏', cat: '工具', cost: { 魔晶: 6, 金: 3 }, pickTier: 4, desc: '挖 陨铁' },
   { id: 'rod', name: '引雷针', ic: '🗼', cat: '工具', cost: { 金: 6, 魔晶: 4 }, give: { 引雷针: 1 }, repeat: 1, desc: '雷暴天召唤 Boss' },
-  ...EQUIP.map(e => ({ id: e.id, name: e.id, ic: e.ic, cat: e.slot === 'weapon' ? '武器' : (e.slot === 'armor' ? '护甲' : '饰品'), cost: e.cost, give: { [e.id]: 1 }, desc: e.desc }))
+  // 装备类可重复打造（品质 + 随机词条每件不同，用材料刷装）
+  ...EQUIP.map(e => ({ id: e.id, name: e.id, ic: e.ic, cat: e.slot === 'weapon' ? '武器' : (e.slot === 'armor' ? '护甲' : '饰品'), cost: e.cost, give: { [e.id]: 1 }, repeat: 1, desc: e.desc }))
 ]
 
 export const MOBS = {
@@ -175,14 +176,62 @@ export const lvCap = stage => 20 + stage * 10   // Boss 进度瓶颈：一 Boss 
 export const xpOf = (lv, elite) => lv * 12 * (elite ? 3 : 1)
 
 /** 生成带品质词条的装备 id（q=1 返回原 id）；武器/护甲/头/裤/鞋/饰品通用，动态注册 */
-export const STAT_LABEL = { atk: '攻', def: '防', hp: '生命', spd: '移速', mine: '挖掘', magnet: '拾取', regen: '回血', light: '光照', storm: '雷伤', luck: '掉落', dmg: '增伤', lifesteal: '吸血', thorns: '反伤', guard: '减伤', xp: '经验', gold: '金币' }
-const PCT_KEYS = ['mine', 'dmg', 'lifesteal', 'thorns', 'guard', 'xp', 'gold', 'luck', 'storm']
+export const STAT_LABEL = { atk: '攻', def: '防', hp: '生命', spd: '移速', mine: '挖掘', magnet: '拾取', regen: '回血', light: '光照', storm: '雷伤', resist: '雷抗', luck: '掉落', dmg: '增伤', lifesteal: '吸血', thorns: '反伤', guard: '减伤', xp: '经验', gold: '金币' }
+const PCT_KEYS = ['mine', 'dmg', 'lifesteal', 'thorns', 'guard', 'xp', 'gold', 'luck', 'storm', 'resist']
 const NUM_KEYS = ['atk', 'def', 'hp', 'spd', 'magnet', 'regen', 'light']
-export function equipQ(baseId, q) {
+
+// ---- 随机词条池：品质 2 起，每级 +1 条（最多 4 条），全部真实参与 recalcStats ----
+// pct=按百分比显示，dec=保留 1 位，其余取整
+export const AFFIXES = [
+  { key: 'atk', name: '攻击', lo: 6, hi: 16, int: 1 },
+  { key: 'def', name: '防御', lo: 5, hi: 14, int: 1 },
+  { key: 'hp', name: '生命', lo: 25, hi: 70, int: 1 },
+  { key: 'spd', name: '移速', lo: .2, hi: .8, dec: 1 },
+  { key: 'mine', name: '挖掘', lo: .06, hi: .2, pct: 1 },
+  { key: 'magnet', name: '拾取', lo: .5, hi: 1.6, dec: 1 },
+  { key: 'regen', name: '回血', lo: 4, hi: 14, int: 1 },
+  { key: 'light', name: '光照', lo: 12, hi: 40, int: 1 },
+  { key: 'dmg', name: '增伤', lo: .04, hi: .14, pct: 1 },
+  { key: 'lifesteal', name: '吸血', lo: .03, hi: .09, pct: 1 },
+  { key: 'thorns', name: '反伤', lo: .05, hi: .15, pct: 1 },
+  { key: 'guard', name: '减伤', lo: .03, hi: .09, pct: 1 },
+  { key: 'xp', name: '经验', lo: .08, hi: .22, pct: 1 },
+  { key: 'gold', name: '金币', lo: .1, hi: .3, pct: 1 },
+  { key: 'luck', name: '掉落', lo: .05, hi: .15, pct: 1 },
+  { key: 'storm', name: '雷伤', lo: .1, hi: .3, pct: 1 },
+  { key: 'resist', name: '雷抗', lo: .05, hi: .15, pct: 1 }
+]
+/** 词条强度系数：q=2 起 1 / 1.5 / 2.1 / 2.8 倍 */
+const AFFIX_MUL = [0, 0, 1, 1.5, 2.1, 2.8]
+function hash32(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
+/** 由 id 里的 seed 复现同一套词条：读档 / 图标 / 提示框必须一致 */
+function mulberry(a) {
+  return function () {
+    a = a + 0x6D2B79F5 | 0
+    let t = Math.imul(a ^ a >>> 15, 1 | a)
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t
+    return ((t ^ t >>> 14) >>> 0) / 4294967296
+  }
+}
+/** id 形如 木剑@3~12345 → { base:'木剑', q:3, seed:12345 }；普通装备返回 null */
+export function parseQId(id) {
+  if (typeof id !== 'string') return null
+  const at = id.indexOf('@'); if (at < 0) return null
+  const [qs, ss] = id.slice(at + 1).split('~')
+  const q = +qs
+  if (!(q >= 2)) return null
+  return { base: id.slice(0, at), q, seed: ss === undefined ? 0 : (+ss || 0) }
+}
+/**
+ * 生成带品质 + 随机词条的装备 id（q=1 返回原 id）
+ * seed 不给则新随一个并编码进 id，保证读档重放时词条不变
+ */
+export function equipQ(baseId, q, seed) {
   const base = EQUIP_BY_ID[baseId]
   if (!base || q <= 1) return baseId
   q = Math.min(5, Math.max(2, q | 0))
-  const id = baseId + '@' + q
+  const sd = (seed === undefined || seed === null) ? (Math.random() * 99999 | 0) : (seed | 0)
+  const id = baseId + '@' + q + '~' + sd
   if (!EQUIP_BY_ID[id]) {
     const Q = QUALITY[q - 1], m = Q.atkMul
     const e = { ...base, id, q, col: Q.col }
@@ -205,18 +254,34 @@ export function equipQ(baseId, q) {
       if (Q.range && base.range) parts.push('范围+' + Q.range)
       if (Q.poise) parts.push('破韧+' + Q.poise)
     }
-    e.desc = parts.join(' · ') + ' · ' + Q.name + '×' + m
+    // 随机词条：q-1 条，同一件不重复，数值随品质放大；武器不出生命词条（切武器会刷血量）
+    const rnd = mulberry(hash32(baseId + ':' + q + ':' + sd))
+    const pool = (base.slot === 'weapon' ? AFFIXES.filter(a => a.key !== 'hp') : AFFIXES).slice(), got = [], am = AFFIX_MUL[q]
+    for (let i = 0; i < q - 1 && pool.length; i++) {
+      const a = pool.splice((rnd() * pool.length) | 0, 1)[0]
+      const raw = (a.lo + rnd() * (a.hi - a.lo)) * am
+      const v = a.pct ? +raw.toFixed(2) : (a.dec ? +raw.toFixed(1) : Math.max(1, Math.round(raw)))
+      e[a.key] = +((e[a.key] || 0) + v).toFixed(2)
+      got.push(STAT_LABEL[a.key] + '+' + (a.pct ? Math.round(v * 100) + '%' : v))
+    }
+    e.affix = got
+    e.baseDesc = parts.join(' · ') + ' · ' + Q.name + '×' + m
+    e.desc = e.baseDesc + (got.length ? ' · ' + got.join(' · ') : '')
     EQUIP_BY_ID[id] = e
     ITEM_IC[id] = base.ic
     ITEM_COL[id] = Q.col
   }
   return id
 }
-/** 读档后按背包/快捷栏/装备里的 @id 恢复品质注册 */
+/** 读档后按背包/快捷栏/装备里的 @id 恢复品质与词条注册（兼容旧的 base@q 无 seed 写法） */
 export function registerSavedWeapons(p) {
   const eq = p.equip || {}
   const ids = [...Object.keys(p.inv || {}), ...(p.bar || []), eq.head, eq.armor, eq.pants, eq.boots, ...(eq.acc || [])]
-  for (const id of ids) if (typeof id === 'string' && id.includes('@')) { const [b, q] = id.split('@'); equipQ(b, +q) }
+  for (const id of ids) {
+    const q = parseQId(id); if (!q) continue
+    const nid = equipQ(q.base, q.q, q.seed)
+    if (nid !== id && !EQUIP_BY_ID[id]) EQUIP_BY_ID[id] = EQUIP_BY_ID[nid]   // 旧存档 id 别名，词条一致
+  }
 }
 
 // ---- 快捷栏：9 个自由格，放什么用什么（武器不占"装备栏"，都在快捷栏里）----
