@@ -1,10 +1,11 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
 import { NModal, NButton, NTag, NConfigProvider, darkTheme } from 'naive-ui'
-import { store, toast, pushHud } from '../store.js'
+import { store, toast, pushHud, EQUIP_BY_ID } from '../store.js'
 import { input, selectSlot, G } from '../game/game.js'
 import { toggleMute } from '../game/audio.js'
 import { W, H, DAY_LEN, biomeAt } from '../game/constants.js'
+import { iconUrl } from '../game/icons.js'
 import { surf, POI } from '../game/world.js'
 import Inventory from './Inventory.vue'
 import Shop from './Shop.vue'
@@ -14,21 +15,18 @@ const mm = ref(null)
 const hot = useSlotDrag()
 let raf = 0, hudTimer = 0
 const hpPct = computed(() => Math.max(0, store.hp / store.hpMax * 100))
+const xpPct = computed(() => store.lv >= store.cap ? 100 : Math.min(100, store.xp / store.xpNeed * 100))
 const bossPct = computed(() => store.boss ? Math.max(0, store.boss.hp / store.boss.hpMax * 100) : 0)
 const clock = computed(() => {
-  // 时间线性走：把 tod 直接换算成本日分钟数，精确到分（游戏内 1 分钟 ≈ 现实 1.25 秒）
-  const total = Math.floor(store.tod / DAY_LEN * 1440 + 360) % 1440
+  // 时间线性走：tod 换算成本日分钟数；白天 04:00–20:00（中点 12:00 太阳正顶），夜晚 20:00–04:00
+  const total = Math.floor(store.tod / DAY_LEN * 1440 + 240) % 1440
   const hh = String(Math.floor(total / 60)).padStart(2, '0')
   const mm = String(total % 60).padStart(2, '0')
   return hh + ':' + mm
 })
-// 快捷栏只显示已用到的最右一格，尾部空格不占位
-const barShown = computed(() => {
-  const s = store.slots || []
-  let last = -1
-  for (let i = 0; i < s.length; i++) if (s[i].id) last = i
-  return s.slice(0, Math.max(last + 1, 1))
-})
+// 快捷栏恒显 9 格（空格也占位）
+const barShown = computed(() => store.slots || [])
+function slotTip(s) { const e = s.id && EQUIP_BY_ID[s.id]; return s.id ? s.name + (e ? ' · ' + e.desc : '') : '' }
 function start() { window.__game.start() }
 function cont() { window.__game.cont() }
 function newGame() { window.__game.newGame() }
@@ -121,6 +119,11 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); clearInterval(hudTimer) })
     <template v-if="!store.menu">
       <div class="hud-tl">
         <div class="hpbar"><div class="hpfill" :style="{ width: hpPct + '%' }"></div><span>{{ store.hp }}/{{ store.hpMax }}</span></div>
+        <div class="lvrow">
+          <span class="lvtag" :class="{ maxed: store.lv >= store.cap }">Lv{{ store.lv }}</span>
+          <div class="xpbar"><div class="xpfill" :class="{ maxed: store.lv >= store.cap }" :style="{ width: xpPct + '%' }"></div></div>
+          <span class="xptxt">{{ store.lv >= store.cap ? 'MAX·经验转金币' : store.xp + '/' + store.xpNeed }}</span>
+        </div>
         <div class="stats">⚔{{ store.atk }} 🛡{{ store.def }} · 击杀{{ store.kills }} · Boss{{ store.stage }}/4 · 金{{ store.coins }}</div>
       </div>
       <div class="hud-tc">
@@ -138,14 +141,15 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); clearInterval(hudTimer) })
         </div>
       </div>
       <div v-if="store.boss" class="bossbar">
-        <div class="bossname">{{ store.boss.name }} <span v-if="store.boss.p3" class="rage">狂暴</span><span v-else-if="store.boss.p2" class="rage">P2</span></div>
+        <div class="bossname">{{ store.boss.name }} <span v-if="store.boss.p3" class="rage">狂暴</span><span v-else-if="store.boss.p2" class="rage">P2</span><span class="bosshpnum">{{ store.boss.hp }}/{{ store.boss.hpMax }}</span></div>
         <div class="bosshp"><div class="bossfill" :style="{ width: bossPct + '%' }"></div></div>
+        <div class="bosspoise" :title="'韧性 ' + store.boss.poise + '/' + store.boss.poiseMax"><div class="poisefill" :class="{ broken: store.boss.vuln }" :style="{ width: (store.boss.poise / store.boss.poiseMax * 100) + '%' }"></div></div>
       </div>
       <div class="hotbar">
         <div class="hotrow">
-          <div v-for="s in barShown" :key="s.i" class="slot" :class="{ sel: s.sel, empty: s.empty, lack: !s.avail, weapon: s.weapon, dragging: hot.from.value === s.i }" :data-slot="s.i"
+          <div v-for="s in barShown" :key="s.i" class="slot" :class="{ sel: s.sel, empty: s.empty, lack: !s.avail, weapon: s.weapon, dragging: hot.from.value === s.i }" :data-slot="s.i" :title="slotTip(s)"
                @pointerdown="hot.down(s.i, $event, true)" @pointerup="hot.up($event)" @pointercancel="hot.cancel()">
-            <span class="ic">{{ s.icon }}</span>
+            <img v-if="s.id" class="iimg hot" :src="iconUrl(s.id)" alt="">
             <span class="key">{{ s.i + 1 }}</span>
             <span v-if="s.count > 0" class="cnt">{{ s.count }}</span>
           </div>

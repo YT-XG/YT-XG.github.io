@@ -13,6 +13,7 @@ dev/iso-rogue/tools/shot*.png
 # 横版肉鸽 side-rogue：依赖与构建产物不进版本控制（线上用 games/side-rogue/index.html）
 dev/side-rogue/node_modules/
 dev/side-rogue/dist/
+dev/side-rogue/shots/
 
 # 临时产物：截图、探针输出、分享包
 .screenshots/

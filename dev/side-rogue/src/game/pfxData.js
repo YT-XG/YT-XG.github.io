@@ -7,5 +7,7 @@ export const PFX_DATA = {
   'impacts/crit-hit': { img: 'impacts/crit-hit.png', fw: 174, fh: 131, cols: 5, n: 23, fps: 24, loop: 0, px: 77, py: 102 },
   'lightning/lightning-strike': { img: 'lightning/lightning-strike.png', fw: 237, fh: 262, cols: 9, n: 73, fps: 24, loop: 0, px: 119, py: 227 },
   'lightning/zap-hit': { img: 'lightning/zap-hit.png', fw: 127, fh: 104, cols: 5, n: 23, fps: 24, loop: 0, px: 75, py: 52 },
-  'spawn/poof': { img: 'spawn/poof.png', fw: 91, fh: 76, cols: 6, n: 39, fps: 24, loop: 0, px: 43, py: 65 }
+  'spawn/poof': { img: 'spawn/poof.png', fw: 91, fh: 76, cols: 6, n: 39, fps: 24, loop: 0, px: 43, py: 65 },
+  'explosions/small-explosion': { img: 'explosions/small-explosion.png', fw: 214, fh: 224, cols: 12, n: 131, fps: 28, loop: 0, px: 103, py: 181 },
+  'lightning/charge-up': { img: 'lightning/charge-up.png', fw: 234, fh: 156, cols: 7, n: 66, fps: 24, loop: 0, px: 119, py: 121 }
 }

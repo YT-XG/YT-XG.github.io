@@ -1,7 +1,7 @@
 import { T } from './constants.js'
 import { PFX_DATA } from './pfxData.js'
 const urls = import.meta.glob('../assets/fx/**/*.png', { eager: true, query: '?url', import: 'default' })
-function urlFor(img) { return urls['../assets/fx/' + img] }
+function urlFor(img) { return urls['../assets/fx/' + img] || urls['../assets/fx/fx/' + img] }
 export function preloadPfx(scene) {
   for (const [name, d] of Object.entries(PFX_DATA)) {
     const u = urlFor(d.img); if (!u) continue
@@ -16,12 +16,15 @@ export function createPfx(scene) {
   let active = 0
   function play(name, x, y, opt = {}) {
     const d = PFX_DATA[name]; if (!d || !scene.textures.exists('pfx_' + name)) return
-    if (active > 14) return
+    if (active > 20) return
     const s = scene.add.sprite(x * T, y * T, 'pfx_' + name)
     s.setOrigin(d.px / d.fw, d.py / d.fh)
     s.setScale(opt.scale || 1)
     if (opt.flip) s.setFlipX(true)
-    s.setDepth(30)
+    if (opt.tint) s.setTint(opt.tint)
+    if (opt.add) s.setBlendMode(1)
+    s.setDepth(opt.depth || 30)
+    if (opt.alpha) s.setAlpha(opt.alpha)
     if (scene.hideInUi) scene.hideInUi(s)
     active++
     s.play('anim_' + name)

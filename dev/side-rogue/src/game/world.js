@@ -1,4 +1,4 @@
-import { T, W, H, AIR, GRASS, DIRT, STONE, SAND, SNOW, ICE, WOOD, LEAF, COPPER, IRON, GOLD, CRYSTAL, SILVER, FROST, CORRUPT_ORE, METEOR, LAVA, EGG, HEART, ALTAR, CHEST, CORRUPT, BONE, THORN, CACTUS, TILES, solidT, biomeAt, BIOMES } from './constants.js'
+import { T, W, H, AIR, GRASS, DIRT, STONE, SAND, SNOW, ICE, WOOD, LEAF, TORCH, COPPER, IRON, GOLD, CRYSTAL, SILVER, FROST, CORRUPT_ORE, METEOR, LAVA, EGG, HEART, ALTAR, CHEST, CORRUPT, BONE, THORN, CACTUS, TILES, solidT, biomeAt, BIOMES } from './constants.js'
 import { makeRng, noise1, noise2, clamp } from './rng.js'
 
 export const world = new Uint8Array(W * H)
@@ -113,9 +113,30 @@ export function genWorld(SEED) {
       }
     }
   }
-  veins(COPPER, Math.round(95 * S), 70, 120); veins(IRON, Math.round(75 * S), 90, 150); veins(SILVER, Math.round(60 * S), 100, 160); veins(GOLD, Math.round(48 * S), 115, 175); veins(CRYSTAL, Math.round(32 * S), 150, 190); veins(METEOR, Math.round(10 * S), 170, 190)
-  veinsIn(FROST, Math.round(26 * S), 70, 110, 0, Math.round(220 * S))
-  veinsIn(CORRUPT_ORE, Math.round(30 * S), 70, 150, Math.round(960 * S), W)
+  veins(COPPER, Math.round(165 * S), 68, 122); veins(IRON, Math.round(135 * S), 86, 152); veins(SILVER, Math.round(105 * S), 98, 164); veins(GOLD, Math.round(88 * S), 112, 176); veins(CRYSTAL, Math.round(62 * S), 140, 190); veins(METEOR, Math.round(20 * S), 165, 190)
+  veinsIn(FROST, Math.round(46 * S), 68, 112, 0, Math.round(220 * S))
+  veinsIn(CORRUPT_ORE, Math.round(52 * S), 68, 152, Math.round(960 * S), W)
+  // 晶洞：小型空心囊，内壁镶满同一种矿（深层居多）
+  function geode(type, n, y0, y1, x0, x1) {
+    for (let i = 0; i < n; i++) {
+      const cx = ((x0 === undefined ? 4 : x0) + rng() * ((x1 === undefined ? W - 4 : x1) - (x0 === undefined ? 4 : x0))) | 0
+      const cy = (y0 + rng() * (y1 - y0)) | 0
+      const r = 1.6 + rng() * 1.8
+      for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) {
+        const d = Math.sqrt(dx * dx + dy * dy)
+        if (d > r) continue
+        const x = cx + dx, y = cy + dy
+        if (x < 1 || x >= W - 1 || y < 1 || y >= H - 1) continue
+        const cur = getT(x, y)
+        if (cur !== STONE && cur !== DIRT && cur !== CORRUPT) continue
+        setT(x, y, d > r - 1.1 ? type : AIR)
+      }
+    }
+  }
+  geode(CRYSTAL, Math.round(10 * S), 148, 186)
+  geode(GOLD, Math.round(8 * S), 120, 175)
+  geode(FROST, Math.round(6 * S), 80, 150, 0, Math.round(220 * S))
+  geode(CORRUPT_ORE, Math.round(6 * S), 80, 160, Math.round(960 * S), W)
   for (let x = 4; x < W - 4; x += 2) {
     const b = biomeAt(x), s = surf[x], r = rng()
     if (getT(x, s) !== b.top) continue
@@ -165,12 +186,105 @@ export function genWorld(SEED) {
     setT(hx, hy, HEART); setT(hx, s - 1, THORN)
     POI.hearts.push({ x: hx, y: hy, broken: false })
   }
-  const chestSpots = [[sc(560), surf[sc(560)] + 5], [sc(300), 120], [sc(650), 150], [sc(880), 130]]
-  for (const [cx, cy] of chestSpots) {
+  // ---------- 宝箱 ----------
+  function addChest(cx, cy) {
+    if (cx < 2 || cx >= W - 2 || cy < 2 || cy >= H - 3) return
     for (let dx = -1; dx <= 1; dx++) for (let dy = -2; dy <= 0; dy++) setT(cx + dx, cy + dy, AIR)
     for (let dx = -1; dx <= 1; dx++) setT(cx + dx, cy + 1, STONE)
     setT(cx, cy, CHEST); POI.chests.push({ x: cx, y: cy, opened: false })
   }
+  // 平整一小段地形，返回该段地面高度
+  function flatten(cx, half) {
+    const s = surf[clamp(cx, 1, W - 2)]
+    for (let x = cx - half; x <= cx + half; x++) {
+      if (x < 1 || x >= W - 1) continue
+      surf[x] = s
+      const top = biomeAt(x).top
+      for (let y = s - 9; y < s; y++) setT(x, y, AIR)
+      setT(x, s, top)
+    }
+    return s
+  }
+  // ① 废弃小屋：木墙木顶，屋里有火把与宝箱
+  function buildHouse(cx) {
+    const s = flatten(cx, 4), y0 = s - 5
+    addChest(cx + 1, s - 2)
+    for (let x = cx - 3; x <= cx + 3; x++) { setT(x, y0, WOOD); setT(x, s - 1, WOOD) }
+    for (let y = y0; y < s; y++) { setT(cx - 3, y, WOOD); setT(cx + 3, y, WOOD) }
+    for (let y = s - 3; y < s; y++) setT(cx + 3, y, AIR)  // 门洞
+    setT(cx - 1, s - 3, TORCH)
+  }
+  // ② 矿洞入口：木支架 + 竖井下探，井底放宝箱与矿
+  function buildMine(cx) {
+    const s = surf[clamp(cx, 1, W - 2)], deep = Math.min(H - 12, s + 22 + ((rng() * 10) | 0))
+    for (let y = s - 2; y < deep; y++) { setT(cx, y, AIR); setT(cx + 1, y, AIR) }
+    for (let y = s - 4; y < deep; y += 6) { setT(cx - 1, y, WOOD); setT(cx + 2, y, WOOD); setT(cx - 1, y + 1, WOOD); setT(cx + 2, y + 1, WOOD) }
+    // 井底小厅
+    for (let x = cx - 2; x <= cx + 3; x++) for (let y = deep - 3; y <= deep; y++) setT(x, y, AIR)
+    for (let x = cx - 2; x <= cx + 3; x++) setT(x, deep + 1, STONE)
+    setT(cx - 1, deep - 2, TORCH)
+    addChest(cx + 2, deep)
+    // 井壁嵌矿
+    const ore = [COPPER, IRON, SILVER, GOLD, CRYSTAL][(rng() * 5) | 0]
+    for (let y = s + 3; y < deep - 2; y++) { if (rng() < .35) setT(cx - 1, y, ore); if (rng() < .35) setT(cx + 2, y, ore) }
+  }
+  // ③ 营地：木板地基 + 帐篷 + 双火把 + 宝箱
+  function buildCamp(cx) {
+    const s = flatten(cx, 4)
+    for (let x = cx - 3; x <= cx + 3; x++) setT(x, s - 1, WOOD)
+    for (let dx = -2; dx <= 2; dx++) { const h = 3 - Math.abs(dx); for (let y = 1; y <= h; y++) setT(cx + dx, s - 1 - y, WOOD) }
+    setT(cx - 3, s - 2, TORCH); setT(cx + 3, s - 2, TORCH)
+    addChest(cx + 2, s - 2)
+  }
+  // ④ 遗迹塔：石柱 + 悬空平台 + 宝箱，塔顶藏魔晶
+  function buildRuin(cx) {
+    const s = flatten(cx, 5)
+    for (let y = s - 9; y < s; y++) setT(cx - 3, y, STONE)
+    for (let y = s - 6; y < s; y++) setT(cx + 3, y, STONE)
+    for (let x = cx - 3; x <= cx + 3; x++) setT(x, s - 6, STONE)
+    for (let x = cx - 1; x <= cx + 1; x++) setT(x, s - 9, STONE)
+    addChest(cx, s - 7)
+    if (rng() < .7) addChest(cx - 1, s - 10)
+    setT(cx + 3, s - 9, CRYSTAL); setT(cx - 3, s - 10, CRYSTAL)
+    for (let y = s - 5; y < s; y += 2) setT(cx - 4, y, BONE)
+  }
+  // ⑤ 地下石室：砖石房间，宝箱 1–2 个，中间一汪岩浆
+  function buildDungeon(cx) {
+    const cy = 120 + ((rng() * 55) | 0)
+    for (let x = cx - 4; x <= cx + 4; x++) for (let y = cy - 3; y <= cy; y++) setT(x, y, AIR)
+    for (let x = cx - 5; x <= cx + 5; x++) { setT(x, cy + 1, STONE); setT(x, cy - 4, STONE) }
+    for (let y = cy - 4; y <= cy + 1; y++) { setT(cx - 5, y, STONE); setT(cx + 5, y, STONE) }
+    setT(cx, cy + 1, LAVA)
+    setT(cx - 4, cy - 1, TORCH); setT(cx + 4, cy - 1, TORCH)
+    addChest(cx - 3, cy)
+    if (rng() < .65) addChest(cx + 3, cy)
+    // 从地表挖竖井进厅
+    const top = surf[clamp(cx, 1, W - 2)]
+    for (let y = top; y > cy - 3; y--) setT(cx + 1, y, AIR)
+    for (let y = top + 2; y < cy - 4; y += 7) setT(cx, y, WOOD)
+  }
+  // ⑥ 腐化神龛：黑石台 + 荆棘 + 宝箱
+  function buildShrine(cx) {
+    const s = flatten(cx, 3)
+    addChest(cx + 1, s - 2)
+    for (let x = cx - 2; x <= cx + 2; x++) { setT(x, s, CORRUPT); setT(x, s - 1, CORRUPT) }
+    setT(cx, s - 2, ALTAR); setT(cx - 2, s - 2, THORN); setT(cx + 2, s - 2, THORN)
+  }
+  // 出生区附近的建筑按固定点排布，其余按 rng 撒点
+  buildHouse(sc(250)); buildHouse(sc(600)); buildHouse(sc(150))
+  buildCamp(sc(430)); buildCamp(sc(1040))
+  buildRuin(sc(320)); buildRuin(sc(1120))
+  buildShrine(sc(980)); buildShrine(sc(1180))
+  buildMine(sc(200)); buildMine(sc(700)); buildMine(sc(900)); buildMine(sc(520))
+  buildDungeon(sc(400)); buildDungeon(sc(800)); buildDungeon(sc(1100)); buildDungeon(sc(640))
+  // 地下散落宝箱：地表下 8–45 格随机，各自挖 3×3 空腔
+  for (let i = 0; i < Math.round(16 * S); i++) {
+    const cx = (20 + rng() * (W - 40)) | 0
+    const cy = Math.min(H - 8, surf[cx] + 8 + ((rng() * 40) | 0))
+    addChest(cx, cy)
+  }
+  // 少量地表宝箱：藏在浮空/树后
+  for (const [cx, cy] of [[sc(560), surf[sc(560)] + 5], [sc(300), 120], [sc(650), 150], [sc(880), 130]]) addChest(cx, cy)
   return SX
 }
 

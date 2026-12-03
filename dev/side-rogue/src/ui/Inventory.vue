@@ -2,8 +2,9 @@
 import { computed, ref, onMounted } from 'vue'
 import { NModal, NButton, NTag } from 'naive-ui'
 import { store, RECIPES, EQUIP_BY_ID } from '../store.js'
-import { craft, equip, ensureBar, selectSlot, setBarItem } from '../game/game.js'
-import { ITEM_COL, icOf } from '../game/constants.js'
+import { craft, equip, ensureBar, selectSlot, setBarItem, resetBar } from '../game/game.js'
+import { ITEM_COL, ITEM_CAT } from '../game/constants.js'
+import { iconUrl, recipeIcon } from '../game/icons.js'
 import { useSlotDrag } from './useSlotDrag.js'
 const props = defineProps({ show: Boolean })
 const emit = defineEmits(['update:show'])
@@ -23,24 +24,66 @@ const bar = useSlotDrag({ onItemTap: tapItem })
 // 兼容旧的 __setTab 探针钩子（现在只有一页，切了就打开背包）
 onMounted(() => { window.__setTab = v => { if (v) emit('update:show', true) } })
 
-// ---- 装备（护甲 + 双饰品）----
+// ---- 装备：头/甲/裤/鞋 4 格 + 饰品 5 格 ----
 const eqSlots = computed(() => [
-  { key: 'armor', label: '护甲', id: store.equip.armor },
-  { key: 'acc0', label: '饰品 I', id: store.equip.acc[0] },
-  { key: 'acc1', label: '饰品 II', id: store.equip.acc[1] }
+  { key: 'head', label: '头', id: store.equip.head },
+  { key: 'armor', label: '甲', id: store.equip.armor },
+  { key: 'pants', label: '裤', id: store.equip.pants },
+  { key: 'boots', label: '鞋', id: store.equip.boots },
+  { key: 'acc0', label: '饰1', id: store.equip.acc[0] },
+  { key: 'acc1', label: '饰2', id: store.equip.acc[1] },
+  { key: 'acc2', label: '饰3', id: store.equip.acc[2] },
+  { key: 'acc3', label: '饰4', id: store.equip.acc[3] },
+  { key: 'acc4', label: '饰5', id: store.equip.acc[4] }
 ])
+const eqMain = computed(() => eqSlots.value.slice(0, 4))
+const eqAcc = computed(() => eqSlots.value.slice(4))
+// ---- 物品悬浮提示：名称 + 品质色 + 属性词条 ----
+const tip = ref(null)
+const tipEl = ref(null)
+/** 贴着光标显示：右侧放不下就翻到左边，下方放不下就上翻（不再被 clamp 甩到远处） */
+function placeTip(ax, ay) {
+  const t = tip.value; if (!t) return
+  const el = tipEl.value
+  if (el && el.offsetWidth) { t.w = el.offsetWidth; t.h = el.offsetHeight }
+  const w = t.w || 320, h = t.h || 90, gap = 10
+  const vw = window.innerWidth, vh = window.innerHeight
+  let left = ax + gap
+  if (left + w > vw - 6) left = ax - w - gap
+  left = Math.max(6, Math.min(left, vw - w - 6))
+  let top = ay - 6
+  if (top + h > vh - 6) top = vh - h - 6
+  top = Math.max(6, top)
+  t.x = left; t.y = top
+}
+function tipShow(e, id, count) {
+  if (!id) { tip.value = null; return }
+  const eq = EQUIP_BY_ID[id]
+  const lines = eq ? eq.desc.split(' · ') : [ITEM_CAT(id) + (count ? ' ×' + count : '')]
+  const ax = e.clientX, ay = e.clientY
+  tip.value = { x: 0, y: 0, name: dispName(id) + (count ? ' ×' + count : ''), col: (eq && eq.col) || ITEM_COL[id] || '#e8ecf4', lines }
+  placeTip(ax, ay)
+  requestAnimationFrame(() => placeTip(ax, ay))
+}
+function tipCraft(e, r) {
+  const id = r.give ? Object.keys(r.give)[0] : null
+  const eq = id && EQUIP_BY_ID[id]
+  const ax = e.clientX, ay = e.clientY
+  tip.value = { x: 0, y: 0, name: r.name, col: '#e8ecf4', lines: [r.desc, eq ? '合成随机品质' : ''].filter(Boolean) }
+  placeTip(ax, ay)
+  requestAnimationFrame(() => placeTip(ax, ay))
+}
+function tipMove(e) { if (tip.value) placeTip(e.clientX, e.clientY) }
+function tipHide() { tip.value = null }
 const heldName = computed(() => {
   const s = store.slots.find(o => o.sel)
-  return s && s.id && s.weapon ? s.id : ''
+  return s && s.id && s.weapon ? s.name : ''
 })
 function eqDesc(id) { const e = EQUIP_BY_ID[id]; return e ? e.desc : '' }
-// 快捷栏只显示用到的最右一格，尾部空格不占位
-const barShown = computed(() => {
-  const s = store.slots || []
-  let last = -1
-  for (let i = 0; i < s.length; i++) if (s[i].id) last = i
-  return s.slice(0, Math.max(last + 1, 1))
-})
+const QN = ['普通', '精良', '稀有', '史诗', '传说']
+function dispName(id) { const e = EQUIP_BY_ID[id]; return e && e.q ? id.split('@')[0] + '·' + QN[e.q - 1] : id }
+// 快捷栏恒显 9 格（空格也占位）
+const barShown = computed(() => store.slots || [])
 
 // ---- 背包：固定 9 列网格，按 矿物/装备/材料/消耗 顺序铺满，不足补空格 ----
 const bagCells = computed(() => {
@@ -83,13 +126,30 @@ function doCraft(r) { craft(r.id) }
             <div class="ipanel">
               <div class="ghead">装备 <span class="gsub">拖背包物品进格子即可装备 · 点格子卸下</span></div>
               <div class="eqrow">
-                <div class="eqstack">
-                  <div v-for="s in eqSlots" :key="s.key" class="eqcell" :data-eq="s.key"
-                       :class="{ filled: !!s.id, dragging: bar.src.value && bar.src.value.t === 'eq' && bar.src.value.key === s.key }"
-                       :title="s.id ? eqDesc(s.id) : s.label"
-                       @pointerdown="bar.downEq(s.key, $event, s.id ? icOf(s.id) : '')" @pointerup="bar.up($event)" @pointercancel="bar.cancel()">
-                    <span class="eqic">{{ s.id ? icOf(s.id) : '＋' }}</span>
-                    <span class="eqtag">{{ s.label }}</span>
+                <div class="eqcol">
+                  <div class="eqlabel">装备 · 头 / 甲 / 裤 / 鞋</div>
+                  <div class="eqstack main">
+                    <div v-for="s in eqMain" :key="s.key" class="eqcell" :data-eq="s.key"
+                         :class="{ filled: !!s.id, dragging: bar.src.value && bar.src.value.t === 'eq' && bar.src.value.key === s.key }"
+                         :title="s.id ? eqDesc(s.id) : s.label"
+                         @pointerenter="tipShow($event, s.id)" @pointermove="tipMove" @pointerleave="tipHide" @pointerdown.capture="tipHide"
+                         @pointerdown="bar.downEq(s.key, $event, s.id ? iconUrl(s.id) : '')" @pointerup="bar.up($event)" @pointercancel="bar.cancel()">
+                      <img v-if="s.id" class="iimg eq" :src="iconUrl(s.id)" alt="">
+                      <span v-else class="eqic">＋</span>
+                      <span class="eqtag">{{ s.label }}</span>
+                    </div>
+                  </div>
+                  <div class="eqlabel">饰品 · 5 格</div>
+                  <div class="eqstack acc">
+                    <div v-for="s in eqAcc" :key="s.key" class="eqcell" :data-eq="s.key"
+                         :class="{ filled: !!s.id, dragging: bar.src.value && bar.src.value.t === 'eq' && bar.src.value.key === s.key }"
+                         :title="s.id ? eqDesc(s.id) : s.label"
+                         @pointerenter="tipShow($event, s.id)" @pointermove="tipMove" @pointerleave="tipHide" @pointerdown.capture="tipHide"
+                         @pointerdown="bar.downEq(s.key, $event, s.id ? iconUrl(s.id) : '')" @pointerup="bar.up($event)" @pointercancel="bar.cancel()">
+                      <img v-if="s.id" class="iimg eq" :src="iconUrl(s.id)" alt="">
+                      <span v-else class="eqic">＋</span>
+                      <span class="eqtag">{{ s.label }}</span>
+                    </div>
                   </div>
                 </div>
                 <div class="eqinfo">
@@ -107,10 +167,12 @@ function doCraft(r) { craft(r.id) }
               <div class="ghead">背包 <span class="gsub">拖到快捷栏使用 · 拖到装备格装备</span></div>
               <div class="baggrid" data-invdrop="1">
                 <div v-for="(it, i) in bagCells" :key="i" class="bagcell" :class="{ empty: !it, dragging: it && bar.src.value && bar.src.value.t === 'item' && bar.src.value.id === it.k }"
-                     :data-item="it ? it.k : ''" :title="it ? it.k + ' ×' + it.v : ''"
-                     @pointerdown="it && bar.downItem(it.k, $event, icOf(it.k))" @pointermove="bar.over($event)" @pointerup="bar.up($event)" @pointercancel="bar.cancel()">
+                     :data-item="it ? it.k : ''" :title="it ? dispName(it.k) + ' ×' + it.v + (eqDesc(it.k) ? ' · ' + eqDesc(it.k) : '') : ''"
+                     :style="it && EQUIP_BY_ID[it.k] && EQUIP_BY_ID[it.k].col ? { borderColor: EQUIP_BY_ID[it.k].col } : null"
+                     @pointerenter="it && tipShow($event, it.k, it.v)" @pointermove="tipMove($event); bar.over($event)" @pointerleave="tipHide" @pointerdown.capture="tipHide"
+                     @pointerdown="it && bar.downItem(it.k, $event, iconUrl(it.k))" @pointerup="bar.up($event)" @pointercancel="bar.cancel()">
                   <template v-if="it">
-                    <span class="bic">{{ icOf(it.k) }}</span>
+                    <img class="iimg bag" :src="iconUrl(it.k)" alt="">
                     <span class="bnum">{{ it.v }}</span>
                   </template>
                 </div>
@@ -125,12 +187,14 @@ function doCraft(r) { craft(r.id) }
               <div v-for="g in craftGroups" :key="g.cat" class="craftgroup">
                 <div class="csub">{{ g.cat }}</div>
                 <div class="rcgrid">
-                  <div v-for="r in g.list" :key="r.id" class="rcard" :class="{ dim: !canCraft(r) }" :title="r.desc" @click="doCraft(r)">
+                  <div v-for="r in g.list" :key="r.id" class="rcard" :class="{ dim: !canCraft(r) }" :title="r.desc" @click="doCraft(r)"
+                       @pointerenter="tipCraft($event, r)" @pointermove="tipMove" @pointerleave="tipHide">
                     <div class="rtop">
-                      <span class="ric">{{ r.ic }}</span>
+                      <img class="iimg ric" :src="recipeIcon(r)" alt="">
                       <span class="rname">{{ r.name }}</span>
                       <NTag v-if="!r.repeat && store.owned[r.id]" size="tiny" type="success">已有</NTag>
                     </div>
+                    <div class="rdesc">{{ r.desc }}</div>
                     <div class="rmats">
                       <span v-for="m in mats(r)" :key="m.k" class="rmat" :class="{ lack: !m.ok }">
                         <i class="mdot" :style="{ background: m.col }"></i>{{ m.k }}×{{ m.v }}<em>({{ m.have }})</em>
@@ -146,19 +210,26 @@ function doCraft(r) { craft(r.id) }
 
       <!-- 底部整条快捷栏：始终可见 -->
       <div class="ipanel barpanel">
-        <div class="ghead">快捷栏 <span class="gsub">拖进格子即用 · 拖回背包清空 · 1–9 切换</span></div>
+        <div class="ghead">快捷栏 <span class="gsub">拖进格子即用 · 拖回背包清空 · 1–9 切换</span><NButton size="tiny" quaternary style="margin-left:auto" @click="resetBar">恢复默认</NButton></div>
         <div class="barstrip center">
           <div v-for="s in barShown" :key="s.i" class="bslot" :data-slot="s.i"
                :class="{ sel: s.sel, dragging: bar.from.value === s.i, empty: s.empty, lack: !s.avail, weapon: s.weapon }"
-               @pointerdown="bar.down(s.i, $event)" @pointermove="bar.over($event)" @pointerup="bar.up($event)" @pointercancel="bar.cancel()">
+               @pointerdown="bar.down(s.i, $event)" @pointermove="tipMove($event); bar.over($event)" @pointerup="bar.up($event)" @pointercancel="bar.cancel()"
+               @pointerenter="tipShow($event, s.id, s.count)" @pointerleave="tipHide" @pointerdown.capture="tipHide">
             <span class="bkey">{{ s.i + 1 }}</span>
-            <span class="bic">{{ s.icon }}</span>
+            <img v-if="s.id" class="iimg bar" :src="iconUrl(s.id)" alt="">
             <span class="bname">{{ s.name }}</span>
             <span v-if="s.count > 0" class="bcnt">×{{ s.count }}</span>
           </div>
         </div>
       </div>
     </div>
-    <div v-if="bar.dragId.value" class="dragghost" :style="{ left: bar.ghost.value.x + 'px', top: bar.ghost.value.y + 'px' }">{{ bar.dragId.value }}</div>
+    <div v-if="bar.dragId.value" class="dragghost" :style="{ left: bar.ghost.value.x + 'px', top: bar.ghost.value.y + 'px' }"><img v-if="bar.dragId.value.startsWith('data:')" class="iimg ghost" :src="bar.dragId.value" alt=""><template v-else>{{ bar.dragId.value }}</template></div>
+    <Teleport to="body">
+      <div v-if="tip" ref="tipEl" class="itemtip" :style="{ left: tip.x + 'px', top: tip.y + 'px' }">
+        <div class="tname" :style="{ color: tip.col }">{{ tip.name }}</div>
+        <div v-for="(l, i) in tip.lines" :key="i" class="tline">{{ l }}</div>
+      </div>
+    </Teleport>
   </NModal>
 </template>

@@ -1,10 +1,12 @@
-import { T, W, H, GRAV, MAXFALL, JUMPV, PSPD, DAY_LEN, NIGHT_AT, WEATHER_MIN, WEATHER_MAX, K, AIR, LAVA, TORCH, DIRT, STONE, ROD, ALTAR, EGG, HEART, CHEST, METEOR, TILES, solidT, biomeAt, ITEM_COL, RECIPES, MOBS, BOSS_DEFS, PICK_ID, HOTBAR_SIZE, DEFAULT_BAR, PLACE_TILE, WEATHERS, EQUIP_BY_ID, SHOP } from './constants.js'
+import { T, W, H, GRAV, MAXFALL, JUMPV, PSPD, DAY_LEN, NIGHT_AT, WEATHER_MIN, WEATHER_MAX, K, AIR, LAVA, TORCH, DIRT, STONE, ROD, ALTAR, EGG, HEART, CHEST, METEOR, TILES, solidT, biomeAt, ITEM_COL, RECIPES, MOBS, BOSS_DEFS, PICK_ID, HOTBAR_SIZE, DEFAULT_BAR, PLACE_TILE, WEATHERS, EQUIP, EQUIP_BY_ID, SHOP, MOB_LV_WEIGHTS, MOB_LV_HP, MOB_LV_ATK, MOB_LV_POISE, ELITE_MUL, WEAPON_DROP_CHANCE, WEAPON_POOL, xpNeed, lvCap, xpOf, equipQ, registerSavedWeapons, QUALITY, PICK_NAMES } from './constants.js'
 import { clamp, lerp, dist, sign, makeRng } from './rng.js'
 import { world, surf, getT, setT, solidAt, rectSolid, POI, genWorld, meteorCrater, beginEditLog } from './world.js'
 import { sfx, setRain } from './audio.js'
 
 export const hooks = { toast: () => {}, fx: () => {}, tileChanged: () => {}, gameOver: () => {}, summon: () => {}, save: () => {} }
 export const input = { keys: {}, lmb: false, rmb: false, mwx: 0, mwy: 0, joyX: 0, joyActive: false, touchUse: false, touchPlace: false, touchJump: false, isTouch: false }
+// 击退持续时间（秒）：期间压住怪物 AI 的自主移动，冲量按 sqrt 曲线衰减
+const KB_TIME = .3
 
 const urlSeed = parseInt(new URLSearchParams(location.search).get('seed'))
 export const SEED = Number.isFinite(urlSeed) ? urlSeed : (Math.random() * 1e9) | 0
@@ -17,23 +19,28 @@ export const G = {
   weather: { type: 'CLEAR', t: 50, lastBliz: -999, lastStorm: -999 },
   stage: 0, quest: 0, kills: 0,
   eggs: 0, hearts: 0, rodTimer: 0,
-  player: null, mobs: [], projs: [], drops: [], parts: [], floats: [], hazards: [], torches: [],
-  shake: 0, flash: 0, slowAura: false, god: false,
+  player: null, mobs: [], projs: [], drops: [], parts: [], rings: [], floats: [], hazards: [], torches: [],
+  shake: 0, flash: 0, flashCol: '#ffffff', slowAura: false, god: false,
   spawnT: 0, ambientBolt: 0, fps: 60,
   spawnX: 350, downT: 0, downLost: 0, deaths: 0, seed: 0
 }
 
 export function newPlayer(sx) {
+  // 开局只给：随机品质木剑×1 + 随机品质木镐×1 + 火把×10，其余皆无
+  const sq = 1 + (R() * 5 | 0), pq = 1 + (R() * 5 | 0)
+  const sword = equipQ('木剑', sq)
   return {
     x: sx + .5, y: surf[sx] - 1.2, vx: 0, vy: 0, w: .72, h: 1.6, face: 1, onGround: false, coyote: 0,
     hp: 1000, hpMax: 1000, atk: 100, def: 20, iframe: 0, regenT: 0,
-    baseAtk: 100, baseDef: 20, baseHpMax: 1000, pickTier: 1,
-    equip: { armor: null, acc: [null, null] },
+    lv: 1, xp: 0,
+    baseAtk: 100, baseDef: 20, baseHpMax: 1000, pickTier: 1, pickQ: pq,
+    equip: { head: null, armor: null, pants: null, boots: null, acc: [null, null, null, null, null] },
     spdBonus: 0, mineMul: 1, lightR: 110, regenBonus: 0, pickR: 2.2, stormMul: 1, resist: 0, cold: false, luck: 0,
-    swingRange: 2.5, swingMult: 1, swingAtk: 0,
+    dmgMul: 1, lifesteal: 0, thorns: 0, guard: 0, xpMul: 1, goldMul: 1, maxAirJumps: 0, airJumps: 0, prevJump: false,
+    swingRange: 2.5, swingMult: 1, swingAtk: 0, swingPoise: 26, swingWeak: false,
     sel: 0, swing: 0, swingId: 0, cd: 0, mineT: null, mineP: 0, placeCd: 0,
-    inv: { 火把: 5, 药水: 1 }, owned: {}, unlock: { bow: false, staff: false },
-    coins: 60, bar: [...DEFAULT_BAR],
+    inv: { [sword]: 1, 火把: 10 }, owned: {}, unlock: { bow: false, staff: false },
+    coins: 0, bar: [PICK_ID, sword, '火把', null, null, null, null, null, null],
     walkT: 0, dead: false, lavaT: 0
   }
 }
@@ -45,6 +52,7 @@ export function initGame(seed) {
   beginEditLog()
   G.spawnX = sx
   G.player = newPlayer(sx)
+  recalcStats()
   return sx
 }
 
@@ -76,6 +84,15 @@ export function setBarItem(i, id) {
   sfx('pickup'); hooks.save()
   return true
 }
+/** 一键恢复默认快捷栏布局（DEFAULT_BAR + 保留额外放过的武器等），不消耗物品 */
+export function resetBar() {
+  const p = G.player; ensureBar(p)
+  const cur = p.bar.filter(id => id && id !== PICK_ID)
+  const bar = [...DEFAULT_BAR]
+  for (const id of cur) if (!bar.includes(id)) { const i = bar.indexOf(null); if (i >= 0) bar[i] = id }
+  p.bar = bar; p.mineT = null; p.mineP = 0
+  sfx('pickup'); hooks.toast('快捷栏已恢复默认布局'); hooks.save()
+}
 export function moveSlot(from, to) {
   const p = G.player; ensureBar(p)
   if (from === to || from < 0 || to < 0 || from >= HOTBAR_SIZE || to >= HOTBAR_SIZE) return
@@ -103,6 +120,7 @@ export function slotAvail(id, p = G.player) {
 // ---------- 金币 / 商店 ----------
 export function addCoins(n, x, y) {
   const p = G.player; if (!p || n <= 0) return
+  n = Math.max(1, Math.round(n * (p.goldMul || 1)))
   p.coins += n
   if (x !== undefined) addFloat(x, y, '+' + n + ' 金', '#ffd23a')
 }
@@ -120,21 +138,26 @@ export function buy(id) {
 export function recalcStats() {
   const p = G.player
   let atk = p.baseAtk, def = p.baseDef, hp = p.baseHpMax, spd = 0, mine = 0, light = 0, regen = 0, mag = 0, storm = 0, resist = 0, cold = false, luck = 0
+  let dmg = 0, lifesteal = 0, thorns = 0, guard = 0, xp = 1, gold = 1, jumps = 0
   // 武器不再占装备位：攻击力由「手持武器」在出手时叠加，这里只算护甲 / 饰品
-  for (const id of [p.equip.armor, ...p.equip.acc]) {
+  for (const id of [p.equip.head, p.equip.armor, p.equip.pants, p.equip.boots, ...p.equip.acc]) {
     if (!id) continue
     const e = EQUIP_BY_ID[id]; if (!e) continue
     atk += e.atk || 0; def += e.def || 0; hp += e.hp || 0; spd += e.spd || 0; mine += e.mine || 0
     light += e.light || 0; regen += e.regen || 0; mag += e.magnet || 0; storm += e.storm || 0
     resist += e.resist || 0; cold = cold || !!e.cold; luck += e.luck || 0
+    dmg += e.dmg || 0; lifesteal += e.lifesteal || 0; thorns += e.thorns || 0; guard += e.guard || 0
+    xp *= 1 + (e.xp || 0); gold *= 1 + (e.gold || 0); jumps += e.jumps || 0
   }
   p.atk = atk; p.def = def
   const oldMax = p.hpMax
   p.hpMax = hp
   if (hp > oldMax) p.hp += hp - oldMax
   p.hp = Math.min(p.hp, p.hpMax)
-  p.spdBonus = spd; p.mineMul = 1 + mine; p.lightR = 110 + light; p.regenBonus = regen
-  p.pickR = 2.2 + mag; p.stormMul = 1 + storm; p.resist = resist; p.cold = cold; p.luck = luck
+  p.spdBonus = spd; p.mineMul = (1 + mine) * QUALITY[(p.pickQ || 1) - 1].atkMul; p.lightR = 110 + light; p.regenBonus = regen
+  p.pickR = 2.2 + mag; p.stormMul = 1 + storm; p.resist = Math.min(.95, resist); p.cold = cold; p.luck = luck
+  p.dmgMul = 1 + dmg; p.lifesteal = lifesteal; p.thorns = thorns; p.guard = Math.min(.8, guard); p.xpMul = xp; p.goldMul = gold
+  p.maxAirJumps = jumps
 }
 export function equip(id) {
   const p = G.player, e = EQUIP_BY_ID[id]
@@ -154,7 +177,7 @@ export function equip(id) {
 export function unequip(slot) {
   const p = G.player
   let id
-  if (slot === 'acc0' || slot === 'acc1') { const i = +slot[3]; id = p.equip.acc[i]; p.equip.acc[i] = null }
+  if (slot.startsWith('acc')) { const i = +slot.slice(3); id = p.equip.acc[i]; p.equip.acc[i] = null }
   else { id = p.equip[slot]; p.equip[slot] = null }
   if (!id) return false
   p.inv[id] = (p.inv[id] || 0) + 1
@@ -168,12 +191,46 @@ export function calcDmg(atk, mult, def, vuln) {
   if (vuln) d *= 1.35
   return Math.max(1, Math.round(d * (0.9 + R() * .2)))
 }
+// ---------- 粒子 helpers ----------
+// pt 字段：x/y/vx/vy/life/col/sz/g；可选 shape:'rect'|'circle'|'streak'、add(加色发光)、
+// shrink(随生命缩小)、grow(随生命膨胀,烟雾)、bounce(落地反弹一次)、sway(横向摆动频率)、a0(基础透明度)
+export function addPart(pt) {
+  if (G.parts.length > 420) G.parts.shift()
+  pt.maxLife = pt.life
+  G.parts.push(pt)
+}
+/** 碎块：受重力、可反弹、随生命缩小 */
 export function burst(x, y, col, n) {
   for (let i = 0; i < n; i++) {
-    if (G.parts.length > 300) G.parts.shift()
-    G.parts.push({ x, y, vx: (R() - .5) * 8, vy: (R() - .7) * 8, life: .4 + R() * .4, col, sz: .12 + R() * .12, g: 14 })
+    addPart({ x, y, vx: (R() - .5) * 8, vy: (R() - .7) * 8, life: .4 + R() * .4, col, sz: .12 + R() * .12, g: 14, bounce: true, shrink: true })
   }
 }
+/** 方向性火花：加色发光拖尾线条，dir>0 向右 / <0 向左 / 0 全向 */
+export function sparks(x, y, col, n, dir = 0, spd = 9) {
+  for (let i = 0; i < n; i++) {
+    const a = dir ? (dir > 0 ? 0 : Math.PI) + (R() - .5) * 1.6 : R() * 6.283
+    const v = spd * (.5 + R() * .8)
+    addPart({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, life: .18 + R() * .22, col, sz: .07 + R() * .06, g: 6, add: true, shape: 'streak', shrink: true })
+  }
+}
+/** 上升光点（灵魂/治疗/魔法余辉） */
+export function glowPuff(x, y, col, n, rise = 2) {
+  for (let i = 0; i < n; i++) {
+    addPart({ x: x + (R() - .5) * .6, y: y + (R() - .5) * .4, vx: (R() - .5) * 1.5, vy: -rise * (.6 + R() * .8), life: .5 + R() * .6, col, sz: .1 + R() * .12, g: 0, add: true, shape: 'circle', shrink: true })
+  }
+}
+/** 烟雾：膨胀 + 淡出 */
+export function smoke(x, y, n, col = '#9a9aa4') {
+  for (let i = 0; i < n; i++) {
+    addPart({ x: x + (R() - .5) * .5, y, vx: (R() - .5) * 1.2, vy: -1 - R() * 1.5, life: .6 + R() * .5, col, sz: .12 + R() * .1, g: -1, shape: 'circle', grow: true, a0: .35 })
+  }
+}
+/** 冲击波圆环 */
+export function ring(x, y, col, r0 = .3, vr = 10, life = .38, w = 2.5) {
+  if (G.rings.length > 24) G.rings.shift()
+  G.rings.push({ x, y, r: r0, vr, life, maxLife: life, col, w })
+}
+export function flash(col, a) { G.flashCol = col; G.flash = Math.max(G.flash, a) }
 export function addFloat(x, y, txt, col) { G.floats.push({ x, y, txt, col, t: 1 }) }
 export function spawnDrop(x, y, item, n) {
   if (!item || n <= 0) return
@@ -182,13 +239,23 @@ export function spawnDrop(x, y, item, n) {
 }
 export function giveItem(item, n) { const p = G.player; p.inv[item] = (p.inv[item] || 0) + n }
 
-export function hurtMob(m, raw, poiseDmg, dir) {
+export function hurtMob(m, raw, poiseDmg, dir, kb) {
   if (m.dead) return
   const d = calcDmg(raw, 1, m.def, m.vuln > 0)
   m.hp -= d; m.hurtT = .15; m.poise -= poiseDmg
-  m.vx += dir * 3 / (m.boss ? 3 : 1)
+  // 吸血饰品：命中按实际伤害回血
+  const pl = G.player
+  if (pl && pl.lifesteal > 0 && !pl.dead) {
+    const heal = Math.max(1, Math.round(d * pl.lifesteal))
+    if (pl.hp < pl.hpMax) { pl.hp = Math.min(pl.hpMax, pl.hp + heal); addFloat(pl.x, pl.y - pl.h / 2 - .3, '+' + heal, '#8aff9a') }
+  }
+  // 击退：按武器基础击退冲量，玩家侧持续 0.18s（期间压住 AI 的自主移动）
+  const imp = (kb === undefined ? 3 : kb) / (m.boss ? 3 : 1)
+  if (imp > 0) { m.kbVx = dir * imp; m.kbT = m.boss ? .15 : KB_TIME }
+  m.vx += dir * imp
   addFloat(m.x, m.y - m.h / 2, '-' + d, m.boss ? '#ffd76a' : '#fff')
-  burst(m.x, m.y, m.col, 5)
+  burst(m.x, m.y, m.col, 4)
+  sparks(m.x, m.y, '#fff2c8', 6, dir)
   hooks.fx('impacts/blunt-hit', m.x, m.y, { scale: .5 })
   sfx('hit')
   if (m.poise <= 0) {
@@ -196,28 +263,77 @@ export function hurtMob(m, raw, poiseDmg, dir) {
     if (m.boss) { m.vuln = 2.5 } else { m.stun = 1.1; m.vuln = 4 }
     sfx('poise'); addFloat(m.x, m.y - m.h / 2 - .6, '破韧!', '#ffd76a')
     hooks.fx('impacts/crit-hit', m.x, m.y, { scale: .6 })
+    ring(m.x, m.y, '#ffd76a', .4, 12, .4)
+    sparks(m.x, m.y, '#ffd76a', 10, 0, 11)
   }
   if (m.hp <= 0) killMob(m)
 }
 export function killMob(m) {
   m.dead = true; G.kills++
   burst(m.x, m.y, m.col, 14)
+  glowPuff(m.x, m.y, m.col, 3, 2.5)
   hooks.fx('spawn/poof', m.x, m.y, { scale: .6 })
   if (m.boss) { onBossDead(m); return }
   addCoins(1 + (R() * 3 | 0), m.x, m.y - 1)
   if (m.drop) { const [it, a, b] = m.drop; spawnDrop(m.x, m.y, it, a + (R() * (b - a + 1) | 0)) }
   if (R() < .12) spawnDrop(m.x, m.y, '凝胶', 1)
   if (R() < G.player.luck) spawnDrop(m.x, m.y, m.drop ? m.drop[0] : '凝胶', 1)
+  // 经验：等级越高越多，精英×3；满瓶颈后溢出转金币
+  gainXp(xpOf(m.lv || 1, m.elite), m.x, m.y)
+  // 武器掉落：等级越高概率与品质越高，5级精英大概率掉武器
+  const lv = m.lv || 1
+  if (R() < WEAPON_DROP_CHANCE[lv - 1] + G.player.luck * .5) {
+    const pool = WEAPON_POOL[lv - 1]
+    const base = pool[Math.floor(R() * pool.length)]
+    let q = lv + (R() < .25 ? 1 : 0) - (R() < .2 ? 1 : 0)
+    q = Math.min(5, Math.max(1, q))
+    const id = equipQ(base, q)
+    spawnDrop(m.x, m.y, id, 1)
+    hooks.toast((m.elite ? '精英掉落 ' : '掉落 ') + base + '·' + ['普通', '精良', '稀有', '史诗', '传说'][q - 1], !!m.elite)
+    if (m.elite) { ring(m.x, m.y, '#ffb02a', .3, 14, .6); sparks(m.x, m.y, '#ffd76a', 12, 7) }
+  }
+}
+
+/** 经验入账：升级 +40血/+4攻；达到 Boss 瓶颈后溢出经验 1:1 转金币 */
+export function gainXp(n, x, y) {
+  const p = G.player
+  n = Math.max(1, Math.round(n * (p.xpMul || 1)))
+  const cap = lvCap(G.stage)
+  if (p.lv >= cap) { addCoins(n, x, y); return }
+  p.xp += n
+  addFloat(x, y - 1.5, '+' + n + ' 经验', '#9ad4ff')
+  while (p.lv < cap && p.xp >= xpNeed(p.lv)) {
+    p.xp -= xpNeed(p.lv); p.lv++
+    p.baseHpMax += 40; p.baseAtk += 4; recalcStats()
+    p.hp = Math.min(p.hpMax, p.hp + Math.round(p.hpMax * .2))
+    hooks.toast('升级！Lv' + p.lv + ' · 生命+40 攻击+4', true)
+    ring(p.x, p.y, '#9ad4ff', .4, 12, .5); glowPuff(p.x, p.y, '#9ad4ff', 8, 3); sparks(p.x, p.y - .5, '#cfe8ff', 10, 5)
+    sfx('craft')
+  }
+  if (p.lv >= cap && p.xp > 0) { const over = p.xp; p.xp = 0; addCoins(over, p.x, p.y - 1); hooks.toast('等级达到瓶颈 Lv' + cap + '，溢出经验转为金币', false) }
 }
 export function hurtPlayer(raw, dir, noKb) {
   const p = G.player
   if (G.god) return
   if (p.iframe > 0 || p.dead) return
-  const d = calcDmg(raw, 1, p.def, false)
+  let d = calcDmg(raw, 1, p.def, false)
+  if (p.guard > 0) d = Math.max(1, Math.round(d * (1 - p.guard)))
   p.hp -= d; p.iframe = .6; p.regenT = 0
+  // 荆棘饰品：受击时对身边 2.2 格内的怪反弹伤害
+  if (p.thorns > 0) {
+    for (const m of G.mobs) {
+      if (m.dead) continue
+      if (dist(p.x, p.y, m.x, m.y) > 2.2) continue
+      hurtMob(m, p.atk * p.thorns, 2, sign(m.x - p.x) || 1)
+      sparks(m.x, m.y - .2, '#9be86b', 6, 0, 9)
+    }
+    ring(p.x, p.y, '#9be86b', .3, 10, .35)
+  }
   if (!noKb) { p.vx = dir * 7; p.vy = -4 }
   addFloat(p.x, p.y - p.h / 2, '-' + d, '#ff8a8a')
   burst(p.x, p.y, '#e85d5d', 6)
+  sparks(p.x, p.y, '#ff9a9a', 8, dir)
+  flash('#ff5a4a', .12)
   G.shake = Math.max(G.shake, .25)
   sfx('hurt')
   if (p.hp <= 0) { p.hp = 0; playerDown() }
@@ -232,6 +348,8 @@ export function playerDown() {
   G.downLost = Math.min(p.coins, Math.max(5, Math.round(p.coins * .2)))
   G.shake = .5
   burst(p.x, p.y, '#e85d5d', 16)
+  ring(p.x, p.y, '#ff5a4a', .4, 11, .5)
+  flash('#ff3a2a', .3)
   hooks.fx('impacts/crit-hit', p.x, p.y, { scale: .8 })
   hooks.toast('你倒下了 · 2 秒后在出生点复活（损失 ' + G.downLost + ' 金）', true)
   sfx('death')
@@ -251,11 +369,18 @@ export function revive() {
   G.downT = 0
   hooks.toast('在出生点复活 · 损失 ' + G.downLost + ' 金 · 生命恢复 60%', true)
   hooks.fx('holy/heal', p.x, p.y + .8, { scale: .9 })
+  ring(p.x, p.y, '#bfe8ff', .3, 10, .5)
+  glowPuff(p.x, p.y, '#dff4ff', 6, 2.5)
   hooks.save()
 }
 export function onBossDead(m) {
   burst(m.x, m.y, '#ffd76a', 30)
+  sparks(m.x, m.y, '#ffe9a0', 24, 0, 13)
+  ring(m.x, m.y, '#ffd76a', .6, 15, .55, 3.5)
+  smoke(m.x, m.y, 5)
+  hooks.fx('explosions/small-explosion', m.x, m.y, { scale: 1.1 })
   hooks.fx('impacts/crit-hit', m.x, m.y, { scale: 1.4 })
+  flash('#ffd76a', .5)
   if (m.twins) {
     const o = G.mobs.find(x => x.twins && !x.dead)
     if (o) { o.enrage = true; o.spd *= 1.4; o.atk = Math.round(o.atk * 1.3); hooks.toast('双子之一陨落，另一位狂暴了！', true); sfx('roar'); return }
@@ -263,6 +388,7 @@ export function onBossDead(m) {
   G.stage++
   const p = G.player
   p.baseHpMax += 100; p.baseAtk += 8; recalcStats(); p.hp = Math.min(p.hpMax, p.hp + 300)
+  gainXp(150 * ((m.bossIdx || 0) + 1), m.x, m.y)
   G.flash = .5; G.shake = .6
   hooks.toast('击败 ' + m.name + '！生命上限+100 攻击+8', true)
   sfx('roar')
@@ -317,15 +443,25 @@ export function craft(id) {
   if (rc.pickTier && p.pickTier >= rc.pickTier) { hooks.toast('已有同级或更高的镐'); return }
   if (!Object.entries(rc.cost).every(([k, v]) => (p.inv[k] || 0) >= v)) { hooks.toast('材料不足'); return }
   for (const [k, v] of Object.entries(rc.cost)) p.inv[k] -= v
-  if (rc.give) for (const [k, v] of Object.entries(rc.give)) p.inv[k] = (p.inv[k] || 0) + v
+  // 合成装备随机品质（武器/头/甲/裤/鞋/饰品通用）
+  let madeId = null
+  if (rc.give) for (const [k, v] of Object.entries(rc.give)) {
+    let id = k
+    if (EQUIP_BY_ID[k]) {
+      const q = 1 + (R() * 5 | 0)
+      id = equipQ(k, q)
+      if (q > 1) hooks.toast('合成 ' + k + '·' + QUALITY[q - 1].name + '！', true)
+    }
+    if (!madeId) madeId = id
+    p.inv[id] = (p.inv[id] || 0) + v
+  }
   if (rc.unlock) { p.unlock[rc.unlock] = true; hooks.toast('解锁 ' + rc.name, true) }
-  if (rc.pickTier) { p.pickTier = rc.pickTier; hooks.toast('镐升级至 T' + rc.pickTier, true) }
+  if (rc.pickTier) { p.pickTier = rc.pickTier; hooks.toast('镐升级至 ' + PICK_NAMES[rc.pickTier - 1], true) }
   if (rc.atk) { p.baseAtk += rc.atk; recalcStats(); hooks.toast('攻击 +' + rc.atk, true) }
   if (rc.def) { p.baseDef += rc.def; recalcStats(); hooks.toast('防御 +' + rc.def, true) }
   p.owned[id] = true
   sfx('craft')
   // 造出武器 / 可放置物时，若快捷栏还有空格，自动塞进去（不用手动拖也能立刻用）
-  const madeId = Object.keys(rc.give || {})[0]
   const madeEq = madeId && EQUIP_BY_ID[madeId]
   const usable = madeEq && madeEq.slot === 'weapon' || (madeId && PLACE_TILE[madeId]) || madeId === '药水'
   if (usable && (p.inv[madeId] || 0) > 0) {
@@ -348,17 +484,47 @@ export function aimDir() {
 }
 function doSword(w) {
   const p = G.player; p.cd = .42; p.swing = .22; p.swingId++
-  p.swingRange = w.range || 2.5; p.swingMult = w.mult || 1; p.swingAtk = p.atk + (w.atk || 0)
-  const a = aimDir(); p.face = a.x >= 0 ? 1 : -1; sfx('swing'); hooks.fx('impacts/blunt-hit', p.x + p.face * 1.2, p.y, { scale: .4, flip: p.face < 0 })
+  p.swingRange = w.range || 2.5; p.swingMult = (w.mult || 1) * (p.dmgMul || 1); p.swingAtk = p.atk + (w.atk || 0); p.swingPoise = 26 + (w.poiseBonus || 0); p.swingKb = w.kb || 3; p.swingWeak = false
+  const a = aimDir(); p.face = a.x >= 0 ? 1 : -1; sfx('swing')
 }
-function doBow(w) { const p = G.player; p.cd = .55; const a = aimDir(); p.face = a.x >= 0 ? 1 : -1; G.projs.push({ x: p.x + a.x * .6, y: p.y - .2 + a.y * .6, vx: a.x * 22, vy: a.y * 22, g: 6, dmg: (p.atk + (w.atk || 0)) * .8 * (w.mult || 1), poise: 12, from: 'p', type: 'arrow', life: 2.2 }); sfx('shoot') }
-function doStaff(w) { const p = G.player; p.cd = .9; const a = aimDir(); p.face = a.x >= 0 ? 1 : -1; let mult = 1.35 * (w.mult || 1) * p.stormMul; if (G.weather.type === 'STORM') mult *= 1.15; if (G.weather.type === 'RAIN') mult *= .9; G.projs.push({ x: p.x + a.x * .6, y: p.y - .2 + a.y * .6, vx: a.x * 16, vy: a.y * 16, g: 0, dmg: (p.atk + (w.atk || 0)) * mult, poise: 8, from: 'p', type: 'bolt', life: 2.6, aoe: 1.3 }); sfx('shoot') }
+/** 徒手 / 非武器：指向无等级门槛的方块则慢速徒手挖，否则挥击造成 5% 攻击力伤害 */
+function doBare(dt) {
+  const p = G.player
+  let tx, ty
+  if (input.isTouch && !input.lmb) {
+    tx = Math.floor(p.x + p.face * 1.2); ty = Math.floor(p.y)
+    if (!solidAt(tx, ty)) ty = Math.floor(p.y + p.h / 2 - .2)
+    if (!solidAt(tx, ty) && !solidAt(tx, ty - 1)) { tx = -1; ty = -1 }
+    else if (!solidAt(tx, ty)) ty -= 1
+  } else { tx = Math.floor(input.mwx); ty = Math.floor(input.mwy) }
+  const t = tx >= 0 ? getT(tx, ty) : 0
+  const def = t ? TILES[t] : null
+  if (def && def.hard < 99 && !def.minTier && reachOK(tx, ty)) {
+    const key = tx + ',' + ty
+    if (p.mineT !== key) { p.mineT = key; p.mineP = 0 }
+    p.mineP += dt * .3 / def.hard
+    p.face = tx + .5 > p.x ? 1 : -1
+    if (R() < .2) sfx('mine')
+    if (R() < .3) addPart({ x: tx + .5, y: ty + .4, vx: (p.x > tx + .5 ? 1 : -1) * (1 + R() * 2), vy: -2 - R() * 2, life: .3 + R() * .2, col: def.col, sz: .07, g: 16, bounce: true, shrink: true })
+    if (p.mineP >= 1) { breakTile(tx, ty); p.mineT = null; p.mineP = 0 }
+    return
+  }
+  p.mineT = null; p.mineP = 0
+  if (p.cd <= 0) {
+    p.cd = .5; p.swing = .22; p.swingId++
+    p.swingRange = 1.9; p.swingMult = 1 * (p.dmgMul || 1); p.swingAtk = p.atk * .05; p.swingPoise = 4; p.swingWeak = true
+    const a = aimDir(); p.face = a.x >= 0 ? 1 : -1; sfx('swing')
+  }
+}
+function doBow(w) { const p = G.player; p.cd = .55; const a = aimDir(); p.face = a.x >= 0 ? 1 : -1; G.projs.push({ x: p.x + a.x * .6, y: p.y - .2 + a.y * .6, vx: a.x * 22, vy: a.y * 22, g: 6, dmg: (p.atk + (w.atk || 0)) * .8 * (w.mult || 1), poise: 12, kb: w.kb || 3, from: 'p', type: 'arrow', life: 2.2 }); sfx('shoot'); sparks(p.x + a.x * .7, p.y - .2 + a.y * .7, '#e8d8b0', 3, a.x >= 0 ? 1 : -1, 5) }
+function doStaff(w) { const p = G.player; p.cd = .9; const a = aimDir(); p.face = a.x >= 0 ? 1 : -1; let mult = 1.35 * (w.mult || 1) * p.stormMul * (p.dmgMul || 1); if (G.weather.type === 'STORM') mult *= 1.15; if (G.weather.type === 'RAIN') mult *= .9; G.projs.push({ x: p.x + a.x * .6, y: p.y - .2 + a.y * .6, vx: a.x * 16, vy: a.y * 16, g: 0, dmg: (p.atk + (w.atk || 0)) * mult, poise: 8, kb: w.kb || 3, from: 'p', type: 'bolt', life: 2.6, aoe: 1.3 }); sfx('shoot'); glowPuff(p.x + a.x * .7, p.y - .2 + a.y * .7, '#b08aff', 4, 1) }
 function doPotion() {
   const p = G.player
   if (!(p.inv['药水'] > 0)) { hooks.toast('没有药水'); p.cd = .5; return }
   if (p.hp >= p.hpMax) { hooks.toast('生命已满'); p.cd = .5; return }
   p.inv['药水']--; p.hp = Math.min(p.hpMax, p.hp + 400); p.cd = 1
   addFloat(p.x, p.y - 1, '+400', '#8fd48a'); sfx('potion'); hooks.fx('holy/heal', p.x, p.y + .8, { scale: .6 })
+  glowPuff(p.x, p.y, '#8fd48a', 8, 2.5)
 }
 export function reachOK(tx, ty) { const p = G.player; return dist(tx + .5, ty + .5, p.x, p.y) <= 4.6 }
 function doMine(dt) {
@@ -380,17 +546,25 @@ function doMine(dt) {
   p.mineP += dt * p.mineMul / def.hard
   p.face = tx + .5 > p.x ? 1 : -1
   if (R() < .3) sfx('mine')
+  // 挖掘碎屑：从目标格朝玩家方向崩落
+  if (R() < .45) {
+    const dir = p.x > tx + .5 ? 1 : -1
+    addPart({ x: tx + .5 + (R() - .5) * .4, y: ty + .4 + R() * .4, vx: dir * (1 + R() * 3), vy: -2 - R() * 3, life: .35 + R() * .3, col: def.col, sz: .08 + R() * .07, g: 16, bounce: true, shrink: true })
+  }
   if (p.mineP >= 1) { breakTile(tx, ty); p.mineT = null; p.mineP = 0 }
 }
 export function breakTile(tx, ty) {
   const t = getT(tx, ty), def = TILES[t]; if (!def) return
   setT(tx, ty, AIR); hooks.tileChanged(tx, ty, AIR)
-  burst(tx + .5, ty + .5, def.col, 8); sfx('break')
+  burst(tx + .5, ty + .5, def.col, 10); smoke(tx + .5, ty + .5, 2); sfx('break')
+  if (def.minTier) sparks(tx + .5, ty + .5, '#ffe9a0', 6, 0, 6)
   if (def.drop) spawnDrop(tx + .5, ty + .5, def.drop, 1)
   if (t === TORCH) G.torches = G.torches.filter(o => o.x !== tx || o.y !== ty)
   if (t === EGG) {
     const e = POI.eggs.find(o => o.x === tx && o.y === ty); if (e) e.broken = true
     G.eggs++; hooks.toast('虫卵破碎 ' + G.eggs + '/3', true)
+    ring(tx + .5, ty + .5, '#c9a05a', .3, 10, .4)
+    glowPuff(tx + .5, ty + .5, '#e0c088', 5)
     spawnDrop(tx + .5, ty + .5, '虫壳', 2)
     if (G.eggs >= 3 && G.stage === 0) summonBoss(0, tx, ty)
     else if (G.eggs >= 3) hooks.toast('虫卵已碎，但蠕王已被讨伐')
@@ -398,9 +572,11 @@ export function breakTile(tx, ty) {
   if (t === HEART) {
     const h = POI.hearts.find(o => o.x === tx && o.y === ty); if (h) h.broken = true
     G.hearts++; hooks.toast('腐化之心破碎 ' + G.hearts + '/3', true)
+    ring(tx + .5, ty + .5, '#a06ae8', .3, 11, .45)
+    glowPuff(tx + .5, ty + .5, '#b06ae8', 7)
     spawnDrop(tx + .5, ty + .5, '腐化组织', 3)
     const ss = surf[clamp(tx, 0, W - 1)]
-    for (let i = 0; i < 2; i++) spawnMobAt('crawler', tx + (i ? 3 : -3), ss - 2)
+    for (let i = 0; i < 2; i++) spawnMobAt('crawler', tx + (i ? 3 : -3), ss - 2, 1)
     if (G.hearts >= 3) {
       if (G.stage === 2) summonBoss(2, tx, ty)
       else hooks.toast('心脏已碎，但双子尚未到降临之时')
@@ -427,8 +603,24 @@ export function openChest(c, fromMine) {
     setT(c.x, c.y, AIR); hooks.tileChanged(c.x, c.y, AIR)
     burst(c.x + .5, c.y + .5, '#ffd23a', 12); sfx('break')
   }
+  sparks(c.x + .5, c.y + .3, '#ffe9a0', 12, 0, 7)
+  ring(c.x + .5, c.y + .5, '#ffd23a', .3, 9, .4)
+  glowPuff(c.x + .5, c.y + .3, '#ffd23a', 5, 2.5)
   const loot = [['铜', 4], ['铁', 3], ['银', 3], ['金', 2], ['凝胶', 4], ['药水', 1], ['火把', 3], ['霜晶', 2]]
   for (const [it, n] of loot) if (R() < .7) spawnDrop(c.x + .5, c.y + .5, it, n)
+  // 宝箱专属：22% 掉一件随机饰品 / 鞋子（品质 1–3）
+  if (R() < .22) {
+    const pool = EQUIP.filter(e => e.slot === 'acc' || e.slot === 'boots')
+    const base = pool[(R() * pool.length) | 0].id
+    const q = 1 + ((R() * 3) | 0)
+    const id = equipQ(base, q)
+    spawnDrop(c.x + .5, c.y + .3, id, 1)
+    hooks.toast('宝箱里有一件饰品：' + id.split('@')[0], true)
+  } else if (R() < .12) {
+    const pool = EQUIP.filter(e => e.slot === 'head' || e.slot === 'pants' || e.slot === 'armor')
+    const base = pool[(R() * pool.length) | 0].id
+    spawnDrop(c.x + .5, c.y + .3, equipQ(base, 1 + ((R() * 3) | 0)), 1)
+  }
   addCoins(15 + (R() * 11 | 0), c.x + .5, c.y)
   hooks.toast('宝箱开启！', true)
   hooks.save()
@@ -479,9 +671,34 @@ export function playerUpdate(dt) {
   if (mx !== 0) p.face = sign(mx)
   p.walkT += Math.abs(p.vx) * dt
   const wantJump = input.keys.Space || input.keys.KeyW || input.keys.ArrowUp || input.touchJump
-  if (wantJump && (p.onGround || p.coyote > 0)) { p.vy = -JUMPV; p.coyote = 0; sfx('jump'); input.touchJump = false }
-  if (p.onGround) p.coyote = .1; else p.coyote -= dt
+  const jumpPress = wantJump && !p.prevJump
+  if (jumpPress) {
+    if (p.onGround || p.coyote > 0) {
+      p.vy = -JUMPV; p.coyote = 0; p.airJumps = p.maxAirJumps
+      sfx('jump'); input.touchJump = false; smoke(p.x, p.y + p.h / 2, 2, '#c8b898')
+    } else if (p.airJumps > 0) {
+      // 二段跳：轻羽靴等饰品提供
+      p.airJumps--; p.vy = -JUMPV * .94; p.coyote = 0
+      sfx('jump'); input.touchJump = false
+      ring(p.x, p.y + p.h * .3, '#cfe8ff', .25, 9, .3)
+      glowPuff(p.x, p.y + p.h * .35, '#cfe8ff', 4, 1.8)
+      sparks(p.x, p.y + p.h * .3, '#e8f4ff', 8, 0, 6)
+    }
+  }
+  if (wantJump) input.touchJump = false
+  p.prevJump = wantJump
+  if (p.onGround) { p.coyote = .1; p.airJumps = p.maxAirJumps } else p.coyote -= dt
+  const wasAir = !p.onGround, fallV = p.vy
   moveBody(p, dt)
+  // 落地扬尘（按落地速度分档）
+  if (wasAir && p.onGround && fallV > 8) {
+    smoke(p.x, p.y + p.h / 2, fallV > 16 ? 4 : 2, '#c8b898')
+    if (fallV > 16) burst(p.x, p.y + p.h / 2, '#b8a888', 4)
+  }
+  // 脚步微尘
+  if (p.onGround && Math.abs(p.vx) > 2 && R() < dt * 5) {
+    addPart({ x: p.x - p.face * .3, y: p.y + p.h / 2 - .05, vx: -p.face * .8, vy: -.8 - R(), life: .3 + R() * .2, col: '#c8b898', sz: .07, g: -1, shape: 'circle', grow: true, a0: .3 })
+  }
   const ft = getT(Math.floor(p.x), Math.floor(p.y + p.h / 2 - .1))
   const mt = getT(Math.floor(p.x), Math.floor(p.y))
   if (ft === LAVA || mt === LAVA) { p.lavaT -= dt; if (p.lavaT <= 0) { p.lavaT = .5; hurtPlayer(G.weather.type === 'RAIN' ? 55 : 80, 0, true); burst(p.x, p.y, '#e8763a', 4) } }
@@ -492,13 +709,13 @@ export function playerUpdate(dt) {
   const using = input.lmb || input.touchUse
   if (using) {
     if (held === PICK_ID) doMine(dt)
-    else if (!held) { p.mineT = null }
+    else if (!held) doBare(dt)
     else if (held === '药水') { if (p.cd <= 0) doPotion() }
     else if (PLACE_TILE[held]) { if (p.placeCd <= 0) doPlace(held) }
     else if (wep) {
       if (!(p.inv[held] > 0)) { p.mineT = null }
       else if (p.cd <= 0) { if (wep.kind === 'sword') doSword(wep); else if (wep.kind === 'bow') doBow(wep); else doStaff(wep) }
-    } else p.mineT = null
+    } else doBare(dt)
   } else { p.mineT = null; p.mineP = 0 }
   if (input.touchPlace) { input.touchPlace = false; quickPlace() }
   if (input.rmb) { input.rmb = false; quickPlace() }
@@ -507,19 +724,30 @@ export function playerUpdate(dt) {
     for (const m of G.mobs) {
       if (m.dead || m.lastSwing === id) continue
       const dx = m.x - p.x, dy = m.y - p.y
-      if (Math.hypot(dx, dy) < p.swingRange && dx * p.face > -.4) { m.lastSwing = id; hurtMob(m, p.swingAtk * p.swingMult, 26, p.face) }
+      if (Math.hypot(dx, dy) < p.swingRange && dx * p.face > -.4) { m.lastSwing = id; hurtMob(m, p.swingAtk * p.swingMult, p.swingPoise || 26, p.face, p.swingKb === undefined ? 3 : p.swingKb) }
     }
   }
 }
 
 // ---------- 怪物 ----------
-export function spawnMobAt(type, x, y) {
+/** 按 50/30/10/8/5 权重掷怪物等级（1-5，5=精英） */
+export function rollMobLv() {
+  const total = MOB_LV_WEIGHTS.reduce((a, b) => a + b, 0)
+  let r = R() * total
+  for (let i = 0; i < MOB_LV_WEIGHTS.length; i++) { r -= MOB_LV_WEIGHTS[i]; if (r < 0) return i + 1 }
+  return 1
+}
+export function spawnMobAt(type, x, y, lvForce) {
   const d = MOBS[type]; if (!d) return null
-  const lv = 1 + G.stage * .25 + G.day * .06
+  const lv = lvForce || rollMobLv()
+  const elite = lv === 5
+  const em = elite ? ELITE_MUL : 1
+  const hp = Math.round(d.hp * MOB_LV_HP[lv - 1] * em)
   const m = {
-    type, name: d.name, x, y, vx: 0, vy: 0, w: d.w, h: d.h,
-    hp: Math.round(d.hp * lv), hpMax: Math.round(d.hp * lv), atk: Math.round(d.atk * lv), def: d.def,
-    spd: d.spd, ai: d.ai, poise: Math.round(d.poise * lv), poiseMax: Math.round(d.poise * lv),
+    type, name: (elite ? '精英·' : '') + d.name, x, y, vx: 0, vy: 0, w: d.w, h: d.h,
+    lv, elite,
+    hp, hpMax: hp, atk: Math.round(d.atk * MOB_LV_ATK[lv - 1] * em), def: d.def,
+    spd: d.spd, ai: d.ai, poise: Math.round(d.poise * MOB_LV_POISE[lv - 1] * em), poiseMax: Math.round(d.poise * MOB_LV_POISE[lv - 1] * em),
     stun: 0, vuln: 0, hurtT: 0, cd: R() * 2, cd2: R() * 2, col: d.col, drop: d.drop,
     lunge: d.lunge, swoop: d.swoop, proj: d.proj, fire: d.fire,
     phase: R() * 6.28, state: d.ai === 'burrow' ? 'buried' : '', tele: 0, dead: false, boss: false
@@ -570,6 +798,13 @@ export function mobUpdate(m, dt) {
   const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy)
   if (d > 70 && !m.boss) { m.dead = true; return }
   if (m.stun > 0) { m.stun -= dt; if (m.ai !== 'fly' && m.ai !== 'burrow') moveBody(m, dt); return }
+  // 击退窗口：期间压制 AI 的自主移动，只保留冲量（随时间线性衰减）
+  if (m.kbT > 0) {
+    m.kbT -= dt
+    m.vx = (m.kbVx || 0) * Math.sqrt(Math.max(0, m.kbT / KB_TIME))
+    if (m.ai === 'fly' || m.ai === 'burrow') moveBody(m, dt, true); else moveBody(m, dt)
+    return
+  }
   if (m.boss) { bossUpdate(m, dt, d, dx, dy); return }
   switch (m.ai) {
     case 'hop': {
@@ -587,7 +822,7 @@ export function mobUpdate(m, dt) {
       if (m.lunge && d < 5 && m.cd <= 0 && m.onGround) { m.vx = sign(dx) * m.spd * 2.2; m.vy = -6; m.cd = 2.4 }
       if (m.proj && d < 13 && m.cd2 <= 0) {
         m.cd2 = 3
-        G.projs.push({ x: m.x, y: m.y - .4, vx: clamp(dx * .9, -9, 9), vy: -7, g: 16, dmg: m.atk * .8, from: 'm', type: m.proj, life: 3 })
+        G.projs.push({ x: m.x, y: m.y - .4, vx: clamp(dx * .9, -9, 9), vy: -7, g: 16, dmg: m.atk, from: 'm', type: m.proj, life: 3 })
       }
       moveBody(m, dt)
       break
@@ -627,7 +862,7 @@ export function mobUpdate(m, dt) {
       if (m.blocked && m.onGround) m.vy = -10
       if (m.cd <= 0 && d < 15) {
         m.cd = 2.6
-        G.projs.push({ x: m.x, y: m.y - .6, vx: clamp(dx * .85, -10, 10), vy: -7.5, g: 16, dmg: m.atk * .85, from: 'm', type: 'snow', life: 3 })
+        G.projs.push({ x: m.x, y: m.y - .6, vx: clamp(dx * .85, -10, 10), vy: -7.5, g: 16, dmg: m.atk, from: 'm', type: 'snow', life: 3 })
       }
       moveBody(m, dt)
       break
@@ -667,7 +902,7 @@ function bossUpdate(m, dt, d, dx, dy) {
   const p = G.player, frac = m.hp / m.hpMax
   if (frac < .5 && !m.p2) {
     m.p2 = true; hooks.toast(m.name + ' 进入第二阶段！', true); sfx('roar')
-    if (m.bossIdx === 0) { spawnMobAt('sandworm', m.x - 4, m.y); spawnMobAt('sandworm', m.x + 4, m.y) }
+    if (m.bossIdx === 0) { spawnMobAt('sandworm', m.x - 4, m.y, 1); spawnMobAt('sandworm', m.x + 4, m.y, 1) }
     if (m.bossIdx === 3) m.spd *= 1.2
   }
   if (frac < .25 && !m.p3) { m.p3 = true; hooks.toast(m.name + ' 狂暴！', true); sfx('roar'); m.spd *= 1.25; m.atk = Math.round(m.atk * 1.2) }
@@ -707,7 +942,7 @@ function bossUpdate(m, dt, d, dx, dy) {
         m.cd2 = m.p2 ? 5 : 7
         for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; G.projs.push({ x: m.x, y: m.y, vx: Math.cos(a) * 7, vy: Math.sin(a) * 7, g: 0, dmg: m.atk * .55, from: 'm', type: 'shard', life: 3 }) }
       }
-      if (m.p2 && m.cd3 <= 0) { m.cd3 = 9; spawnMobAt('icebat', m.x - 3, m.y - 4); spawnMobAt('icebat', m.x + 3, m.y - 4) }
+      if (m.p2 && m.cd3 <= 0) { m.cd3 = 9; spawnMobAt('icebat', m.x - 3, m.y - 4, 1); spawnMobAt('icebat', m.x + 3, m.y - 4, 1) }
       moveBody(m, dt)
       break
     }
@@ -744,13 +979,13 @@ function bossUpdate(m, dt, d, dx, dy) {
         m.pat = (m.pat + 1) % 3; m.patT = m.p3 ? 2.2 : (m.p2 ? 3 : 4)
         if (m.pat === 0) {
           const n = m.p3 ? 4 : 3
-          for (let i = 0; i < n; i++) G.hazards.push({ x: p.x + (i - (n - 1) / 2) * 3 + (R() - .5), t: 0, dur: .75, from: 'boss' })
+          for (let i = 0; i < n; i++) G.hazards.push({ x: p.x + (i - (n - 1) / 2) * 3 + (R() - .5), t: 0, dur: 1.1, from: 'boss' })
           sfx('thunder')
         } else if (m.pat === 1) { m.state = 'dash'; m.dashT = .6 }
         else {
           const n = m.p2 ? 14 : 9
           for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + m.phase; G.projs.push({ x: m.x, y: m.y, vx: Math.cos(a) * 8, vy: Math.sin(a) * 8, g: 0, dmg: m.atk * .5, from: 'm', type: 'storm', life: 3 }) }
-          if (m.p2 && G.mobs.filter(x => !x.dead && !x.boss).length < 8) { spawnMobAt('icebat', m.x - 3, m.y); spawnMobAt('bat', m.x + 3, m.y) }
+          if (m.p2 && G.mobs.filter(x => !x.dead && !x.boss).length < 8) { spawnMobAt('icebat', m.x - 3, m.y, 1); spawnMobAt('bat', m.x + 3, m.y, 1) }
         }
       }
       moveBody(m, dt, true)
@@ -764,17 +999,31 @@ function bossUpdate(m, dt, d, dx, dy) {
 function aoeHit(pr, skip) {
   for (const m of G.mobs) {
     if (m.dead || m === skip || m.state === 'buried') continue
-    if (dist(m.x, m.y, pr.x, pr.y) < pr.aoe) hurtMob(m, pr.dmg * .6, 4, sign(m.x - pr.x))
+    if (dist(m.x, m.y, pr.x, pr.y) < pr.aoe) hurtMob(m, pr.dmg * .6, 4, sign(m.x - pr.x), (pr.kb || 3) * .6)
   }
   burst(pr.x, pr.y, '#a06ae8', 10)
+  ring(pr.x, pr.y, '#b08aff', .3, 11, .4)
+  sparks(pr.x, pr.y, '#d0b0ff', 10, 0, 10)
+  hooks.fx('explosions/small-explosion', pr.x, pr.y, { scale: .5, tint: 0xb08aff })
 }
+const TRAIL_COL = { bolt: '#a06ae8', shard: '#8fd4f0', corrupt: '#b06ae8', storm: '#ffe9a0', snow: '#ffffff', sand: '#d8b06a', arrow: '#d8c8a0' }
 function projUpdate(pr, dt) {
   pr.life -= dt; if (pr.life <= 0) { pr.dead = true; return }
   pr.vy += (pr.g || 0) * dt
   pr.x += pr.vx * dt; pr.y += pr.vy * dt
+  // 弹体拖尾
+  const tc = TRAIL_COL[pr.type]
+  if (tc && G.parts.length < 380 && R() < .65) {
+    if (pr.type === 'arrow' || pr.type === 'sand' || pr.type === 'snow') {
+      addPart({ x: pr.x, y: pr.y, vx: (R() - .5) * .8, vy: (R() - .5) * .8, life: .18 + R() * .12, col: tc, sz: .05 + R() * .04, g: 0, shrink: true })
+    } else {
+      addPart({ x: pr.x, y: pr.y, vx: (R() - .5), vy: (R() - .5), life: .22 + R() * .15, col: tc, sz: .09 + R() * .07, g: 0, add: true, shape: 'circle', shrink: true })
+    }
+  }
   const tx = Math.floor(pr.x), ty = Math.floor(pr.y)
   if (solidAt(tx, ty)) {
     pr.dead = true; burst(pr.x, pr.y, pr.from === 'p' ? '#ffd76a' : '#c8c8d4', 4)
+    sparks(pr.x, pr.y, tc || '#fff2c8', 4, 0, 5)
     if (pr.aoe) aoeHit(pr)
     return
   }
@@ -782,7 +1031,7 @@ function projUpdate(pr, dt) {
     for (const m of G.mobs) {
       if (m.dead || m.state === 'buried' || m.state === 'tele') continue
       if (Math.abs(m.x - pr.x) < m.w / 2 + .2 && Math.abs(m.y - pr.y) < m.h / 2 + .2) {
-        hurtMob(m, pr.dmg, pr.poise, sign(pr.vx))
+        hurtMob(m, pr.dmg, pr.poise, sign(pr.vx), pr.kb || 3)
         if (pr.aoe) aoeHit(pr, m)
         pr.dead = true; return
       }
@@ -795,9 +1044,13 @@ function projUpdate(pr, dt) {
 function hazardUpdate(h, dt) {
   h.t += dt
   if (h.t >= h.dur && !h.struck) {
-    h.struck = true; G.flash = Math.max(G.flash, .25); G.shake = Math.max(G.shake, .3); sfx('thunder')
+    h.struck = true; G.shake = Math.max(G.shake, .3); sfx('thunder')
     const sx = clamp(Math.floor(h.x), 0, W - 1), sy = surf[sx]
+    flash('#cfe4ff', .3)
     hooks.fx('lightning/lightning-strike', h.x, sy, { scale: .8 })
+    sparks(h.x, sy - .2, '#ffe9a0', 12, 0, 10)
+    ring(h.x, sy - .2, '#cfe4ff', .3, 12, .4)
+    smoke(h.x, sy - .2, 2)
     const p = G.player
     if (Math.abs(p.x - h.x) < 1.3 && p.y < sy + 2) hurtPlayer(200 * (1 - p.resist), sign(p.x - h.x))
     for (const m of G.mobs) if (!m.dead && !m.boss && Math.abs(m.x - h.x) < 1.3) hurtMob(m, 300, 50, sign(m.x - h.x))
@@ -812,7 +1065,16 @@ export function spawnMeteor() {
   const pos = meteorCrater(x)
   for (let dx = -2; dx <= 2; dx++) for (let dy = -4; dy <= 1; dy++) hooks.tileChanged(x + dx, pos.y + dy, getT(x + dx, pos.y + dy))
   hooks.toast('陨石坠落！地表嵌入陨铁（需 T4 镐）', true)
+  // 坠落拖尾：从右上斜砸向落点
+  for (let i = 0; i < 10; i++) {
+    addPart({ x: pos.x + 4 + R() * 6, y: pos.y - 8 - R() * 8, vx: -8 - R() * 5, vy: 10 + R() * 5, life: .25 + R() * .2, col: i % 2 ? '#ffb060' : '#ff7a3a', sz: .1 + R() * .08, g: 0, add: true, shape: 'streak' })
+  }
+  hooks.fx('explosions/small-explosion', pos.x, pos.y, { scale: 1 })
   hooks.fx('impacts/crit-hit', pos.x, pos.y, { scale: 1.2 })
+  ring(pos.x, pos.y, '#ffb060', .5, 14, .5, 3)
+  sparks(pos.x, pos.y, '#ffb060', 16, 0, 12)
+  smoke(pos.x, pos.y, 5, '#7a6a5a')
+  flash('#ffb060', .35)
   G.shake = .5; sfx('thunder')
   return pos
 }
@@ -834,7 +1096,13 @@ function weatherUpdate(dt) {
   }
   if (w.type === 'STORM') {
     G.ambientBolt -= dt
-    if (G.ambientBolt <= 0) { G.ambientBolt = 6 + R() * 5; G.hazards.push({ x: G.player.x + (R() - .5) * 40, t: 0, dur: .7, from: 'env' }) }
+    if (G.ambientBolt <= 0) {
+      G.ambientBolt = 6 + R() * 5
+      // 环境雷全图随机落点，不朝主角劈（避开主角 8 格内），1.6s 提前预警
+      let x = 4 + R() * (W - 9)
+      for (let i = 0; i < 3 && Math.abs(x - G.player.x) < 8; i++) x = 4 + R() * (W - 9)
+      G.hazards.push({ x, t: 0, dur: 1.6, from: 'env' })
+    }
   }
   const rods = []
   const p = G.player, px = Math.floor(p.x)
@@ -847,7 +1115,7 @@ function weatherUpdate(dt) {
       G.rodTimer = 0
       const rod = rods[0]
       setT(rod.x, rod.y, AIR); hooks.tileChanged(rod.x, rod.y, AIR)
-      G.hazards.push({ x: rod.x + .5, t: 0, dur: .5, from: 'rod' })
+      G.hazards.push({ x: rod.x + .5, t: 0, dur: .8, from: 'rod' })
       summonBoss(3, rod.x + .5, surf[rod.x] - 2)
     }
   } else G.rodTimer = 0
@@ -861,6 +1129,10 @@ function weatherUpdate(dt) {
       if (a.thaw >= 1) {
         a.thawed = true
         setT(a.x, a.y, AIR); hooks.tileChanged(a.x, a.y, AIR)
+        hooks.fx('ice/ice-shatter', a.x + .5, a.y + .5, { scale: .9 })
+        glowPuff(a.x + .5, a.y + .5, '#bfe8ff', 8, 2.5)
+        ring(a.x + .5, a.y + .5, '#8fd4f0', .4, 12, .5)
+        smoke(a.x + .5, a.y + .5, 3, '#cfe4f0')
         for (let dx = -3; dx <= 3; dx++) if (getT(a.x + dx, a.y + 1) === 6) { setT(a.x + dx, a.y + 1, 5); hooks.tileChanged(a.x + dx, a.y + 1, 5) }
         summonBoss(1, a.x, a.y - 2)
       }
@@ -941,8 +1213,17 @@ export function update(dt) {
     if (d.t > 60) d.dead = true
   }
   G.drops = G.drops.filter(d => !d.dead)
-  for (const pt of G.parts) { pt.life -= dt; pt.vy += (pt.g || 0) * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt }
+  for (const pt of G.parts) {
+    pt.life -= dt
+    pt.vy += (pt.g || 0) * dt
+    if (pt.sway) pt.x += Math.sin((pt.maxLife - pt.life) * pt.sway) * dt * 2
+    const nx = pt.x + pt.vx * dt, ny = pt.y + pt.vy * dt
+    if (pt.bounce && solidAt(Math.floor(nx), Math.floor(ny))) { pt.vy *= -.45; pt.vx *= .6; pt.bounce = false }
+    else { pt.x = nx; pt.y = ny }
+  }
   G.parts = G.parts.filter(pt => pt.life > 0)
+  for (const r of G.rings) { r.life -= dt; r.r += r.vr * dt }
+  G.rings = G.rings.filter(r => r.life > 0)
   for (const f of G.floats) { f.t -= dt; f.y -= dt * 1.2 }
   G.floats = G.floats.filter(f => f.t > 0)
   questUpdate()

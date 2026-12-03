@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { NModal, NButton, NTag } from 'naive-ui'
 import { store } from '../store.js'
 import { buy } from '../game/game.js'
+import { iconUrl } from '../game/icons.js'
 
 const emit = defineEmits(['update:show'])
 function close() { emit('update:show', false) }
@@ -19,7 +20,7 @@ const coins = computed(() => store.coins)
     </div>
     <div class="shopgrid">
       <div v-for="g in store.shop" :key="g.id" class="scard" :class="{ dim: !canAfford(g) }">
-        <div class="stop"><span class="sic">{{ g.ic }}</span><span class="sname">{{ g.name }}</span></div>
+        <div class="stop"><img class="iimg shop" :src="iconUrl(Object.keys(g.give)[0])" alt=""><span class="sname">{{ g.name }}</span></div>
         <div class="sdesc">{{ g.desc }}</div>
         <div class="srow">
           <span class="price">{{ g.price }} 金</span>

@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { moveSlot, selectSlot, setBarItem, equip, unequip } from '../game/game.js'
+import { toast } from '../store.js'
 
 // 统一的格子拖放：
 // 来源 = 快捷格 / 背包物品 / 装备槽；落点 = 快捷格 / 装备槽 / 背包区
@@ -47,7 +48,7 @@ export function useSlotDrag(opts = {}) {
     if (moved) {
       if (s.t === 'slot') {
         if (t.slot >= 0 && t.slot !== s.i) moveSlot(s.i, t.slot)
-        else if (t.inv) setBarItem(s.i, null)        // 拖回背包 = 清空该格
+        else if (t.inv) { setBarItem(s.i, null); toast('已清空 ' + (s.i + 1) + ' 号格 · 物品仍在背包，可拖回或点「恢复默认」') }
       } else if (s.t === 'item') {
         if (t.slot >= 0) setBarItem(t.slot, s.id)    // 背包 → 快捷格
         else if (t.eq) equip(s.id)                   // 背包 → 装备槽

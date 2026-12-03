@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
-import { T, W, H, AIR, LAVA, TORCH, ROD, TILES, DEFAULT_BAR, HOTBAR_SIZE, WEATHERS, NIGHT_AT, DAY_LEN, ITEM_COL, biomeAt } from './constants.js'
+import { T, W, H, AIR, LAVA, TORCH, ROD, TILES, DEFAULT_BAR, HOTBAR_SIZE, WEATHERS, NIGHT_AT, DAY_LEN, ITEM_COL, biomeAt, EQUIP_BY_ID } from './constants.js'
+import { iconCanvas } from './icons.js'
 import { clamp, lerp, dist, sign } from './rng.js'
 import { world, surf, getT, setT, solidAt, POI } from './world.js'
 import * as game from './game.js'
@@ -53,8 +54,13 @@ export default class GameScene extends Phaser.Scene {
     this.mobSpr = new Map(); this.dropSpr = new Map(); this.floatTxt = new Map()
     this.projG = this.add.graphics().setDepth(20)
     this.partG = this.add.graphics().setDepth(25)
+    this.glowG = this.add.graphics().setDepth(26).setBlendMode(Phaser.BlendModes.ADD)
     this.fxG = this.add.graphics().setDepth(22)
     this.mineG = this.add.graphics().setDepth(33)
+    this.mobBarG = this.add.graphics().setDepth(28)
+    this.hazG = this.add.graphics().setDepth(27)
+    this.mobHpTxt = new Map()
+    this.flashG = this.add.graphics().setScrollFactor(0).setDepth(45)
     // 光照
     this.dark = this.textures.createCanvas('dark', Math.ceil(this.scale.width / 2), Math.ceil(this.scale.height / 2))
     this.darkImg = this.add.image(0, 0, 'dark').setOrigin(0, 0).setScrollFactor(0).setDepth(40).setScale(2)
@@ -74,9 +80,9 @@ export default class GameScene extends Phaser.Scene {
     this.cam.setZoom(this.calcZoom())
     this.camOv = this.cameras.add(0, 0, this.scale.width, this.scale.height)
     this.camOv.setScroll(0, 0)
-    this.camBg.ignore([this.layer, this.bg, this.pl, this.projG, this.partG, this.fxG, this.mineG, this.darkImg, this.rain, this.snow, this.sand])
-    this.cam.ignore([this.sky, this.hillsBack, this.hills, this.darkImg, this.rain, this.snow, this.sand])
-    this.camOv.ignore([this.layer, this.bg, this.pl, this.projG, this.partG, this.fxG, this.mineG, this.sky, this.hillsBack, this.hills])
+    this.camBg.ignore([this.layer, this.bg, this.pl, this.projG, this.partG, this.glowG, this.fxG, this.mineG, this.mobBarG, this.hazG, this.darkImg, this.rain, this.snow, this.sand, this.flashG])
+    this.cam.ignore([this.sky, this.hillsBack, this.hills, this.darkImg, this.rain, this.snow, this.sand, this.flashG])
+    this.camOv.ignore([this.layer, this.bg, this.pl, this.projG, this.partG, this.glowG, this.fxG, this.mineG, this.mobBarG, this.hazG, this.sky, this.hillsBack, this.hills])
     this.centerCamNow()
     // 商人 NPC 归入世界相机
     if (this.shopSpr) { this.hideInUi(this.shopSpr); this.hideInUi(this.shopTag) }
@@ -109,7 +115,14 @@ export default class GameScene extends Phaser.Scene {
     hooks.toast = (msg, big) => toast(msg, big)
     hooks.gameOver = (win, txt) => { store.over = true; store.win = win; store.overTxt = txt; if (win) clearSave() }
     hooks.save = () => writeSave()
-    hooks.summon = (n, x, y) => { this.pfx.play('lightning/lightning-strike', x, y, { scale: 1 }); this.cam.shake(300, .01) }
+    hooks.summon = (n, x, y) => {
+      const fx = this.pfx
+      if (n === 0) { fx.play('spawn/poof', x, y, { scale: 1.2 }); game.ring(x, y, '#c9a05a', .5, 14, .5); game.sparks(x, y, '#e0c088', 16, 0, 11); game.smoke(x, y, 4, '#c9a05a') }
+      else if (n === 1) { fx.play('ice/frost-nova', x, y, { scale: 1 }); fx.play('ice/ice-shatter', x, y - 1, { scale: .8 }); game.ring(x, y, '#8fd4f0', .5, 13, .5); game.glowPuff(x, y, '#bfe8ff', 8) }
+      else if (n === 2) { fx.play('spawn/poof', x, y, { scale: 1.1, tint: 0xb08aff }); game.ring(x, y, '#a06ae8', .5, 13, .5); game.glowPuff(x, y, '#b06ae8', 8) }
+      else { fx.play('lightning/charge-up', x, y - 2, { scale: .9 }); fx.play('lightning/lightning-strike', x, y, { scale: 1 }); game.ring(x, y, '#ffe9a0', .5, 15, .5); game.sparks(x, y, '#ffe9a0', 14, 0, 12) }
+      this.cam.shake(300, .01)
+    }
     // 测试钩子
     window.__ready = false
     window.__game = {
@@ -138,6 +151,12 @@ export default class GameScene extends Phaser.Scene {
       mine: (x, y) => game.breakTile(x, y),
       openChest: () => game.openNearChest(),
       moveSlot: (a, b) => game.moveSlot(a, b),
+      resetBar: () => game.resetBar(),
+      spawn: (t, lv) => game.spawnMobAt(t, G_.player.x + 3, G_.player.y - 1, lv),
+      killAll: () => { for (const m of [...G_.mobs]) if (!m.boss) game.killMob(m) },
+      gainXp: n => game.gainXp(n, G_.player.x, G_.player.y),
+      rollLv: () => game.rollMobLv(),
+      eq: id => EQUIP_BY_ID[id] || null,
       setSlot: (i, id) => game.setBarItem(i, id),
       buy: id => game.buy(id),
       coins: () => G_.player.coins,
@@ -202,15 +221,15 @@ export default class GameScene extends Phaser.Scene {
       s.setPosition(m.x * T, m.y * T)
       s.setFlipX(m.vx < 0)
       s.setAlpha(m.state === 'buried' ? 0 : (m.hurtT > 0 ? .6 : 1))
-      if (m.stun > 0) s.setTint(0xffd76a); else if (m.vuln > 0) s.setTint(0xff8a8a); else s.clearTint()
-      const sc = m.boss ? 1 : 1
+      if (m.stun > 0) s.setTint(0xffd76a); else if (m.vuln > 0) s.setTint(0xff8a8a); else if (m.elite) s.setTint(0xffe9a0); else s.clearTint()
+      const sc = m.boss ? 1 : (m.elite ? 1.18 : 1)
       s.setScale(sc)
     }
     for (const [m, s] of this.mobSpr) if (m.dead || !G_.mobs.includes(m)) { s.destroy(); this.mobSpr.delete(m) }
     // 掉落
     for (const d of G_.drops) {
       let s = this.dropSpr.get(d)
-      if (!s) { s = this.add.rectangle(0, 0, 6, 6, Phaser.Display.Color.HexStringToColor(ITEM_COL[d.item] || '#fff').color).setDepth(10); this.dropSpr.set(d, s); this.hideInUi(s) }
+      if (!s) { const key = 'ic_' + d.item; if (!this.textures.exists(key)) this.textures.addCanvas(key, iconCanvas(d.item)); s = this.add.sprite(0, 0, key).setDepth(10).setOrigin(.5); this.dropSpr.set(d, s); this.hideInUi(s) }
       s.setPosition(d.x * T, d.y * T + Math.sin(d.t * 4) * 2)
     }
     for (const [d, s] of this.dropSpr) if (d.dead || !G_.drops.includes(d)) { s.destroy(); this.dropSpr.delete(d) }
@@ -222,8 +241,50 @@ export default class GameScene extends Phaser.Scene {
       if (pr.type === 'arrow') { this.projG.fillRect(pr.x * T - 4, pr.y * T - 1, 8, 2) }
       else this.projG.fillCircle(pr.x * T, pr.y * T, pr.aoe ? 4 : 3)
     }
-    this.partG.clear()
-    for (const pt of G_.parts) { this.partG.fillStyle(Phaser.Display.Color.HexStringToColor(pt.col).color, clamp(pt.life * 2, 0, 1)); this.partG.fillRect(pt.x * T, pt.y * T, pt.sz * T, pt.sz * T) }
+    // 粒子：普通层(碎块/烟) + 加色发光层(火花/光点/拖尾/冲击波/刀光)
+    this.partG.clear(); this.glowG.clear()
+    for (const pt of G_.parts) {
+      const lf = clamp(pt.life / (pt.maxLife || pt.life), 0, 1)
+      const a = clamp(lf * 1.6, 0, 1) * (pt.a0 || 1)
+      const col = Phaser.Display.Color.HexStringToColor(pt.col).color
+      const sz = pt.sz * T * (pt.shrink ? (.3 + .7 * lf) : pt.grow ? (1 + (1 - lf) * 2.2) : 1)
+      const g = pt.add ? this.glowG : this.partG
+      const x = pt.x * T, y = pt.y * T
+      if (pt.shape === 'streak') {
+        g.lineStyle(Math.max(1, sz * .6), col, a)
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x - pt.vx * T * .045, y - pt.vy * T * .045); g.strokePath()
+      } else if (pt.shape === 'circle') {
+        g.fillStyle(col, a * (pt.add ? .8 : 1)); g.fillCircle(x, y, Math.max(.5, sz))
+      } else {
+        g.fillStyle(col, a); g.fillRect(x - sz / 2, y - sz / 2, sz, sz)
+      }
+    }
+    // 冲击波圆环
+    for (const r of G_.rings) {
+      const lf = clamp(r.life / r.maxLife, 0, 1)
+      this.glowG.lineStyle(r.w * lf + 1, Phaser.Display.Color.HexStringToColor(r.col).color, lf * .9)
+      this.glowG.strokeCircle(r.x * T, r.y * T, r.r * T)
+    }
+    // 剑挥砍弧光（徒手挥击更细更淡）
+    if (p.swing > 0 && !p.dead) {
+      const k = 1 - clamp(p.swing / .22, 0, 1)
+      const r = p.swingRange * T * .72
+      const base = p.face > 0 ? 0 : Math.PI
+      const a0 = base - 1.2 + k * 2.4
+      const weak = p.swingWeak
+      this.glowG.lineStyle(weak ? 1.5 : 3, weak ? 0xd8d8e0 : 0xfff2c8, (1 - k) * (weak ? .5 : .9))
+      this.glowG.beginPath(); this.glowG.arc(p.x * T, p.y * T, r, a0, a0 + .9); this.glowG.strokePath()
+      if (!weak) {
+        this.glowG.lineStyle(1.5, 0xffffff, (1 - k) * .7)
+        this.glowG.beginPath(); this.glowG.arc(p.x * T, p.y * T, r * .82, a0 + .15, a0 + .9); this.glowG.strokePath()
+      }
+    }
+    // 掉落物微光呼吸
+    for (const d of G_.drops) {
+      const col = Phaser.Display.Color.HexStringToColor(ITEM_COL[d.item] || '#fff').color
+      this.glowG.fillStyle(col, .1 + .07 * Math.sin(d.t * 5))
+      this.glowG.fillCircle(d.x * T, d.y * T + Math.sin(d.t * 4) * 2, 7)
+    }
     // 浮动文字
     for (const f of G_.floats) {
       let t = this.floatTxt.get(f)
@@ -239,6 +300,10 @@ export default class GameScene extends Phaser.Scene {
     this.renderLight(dt)
     this.renderWeather()
     this.renderMine()
+    this.renderMobBars()
+    this.renderHazards()
+    this.renderFlash()
+    this.ambientFx(dt)
     // HUD 同步 ~12Hz
     this.hudT -= dt
     if (this.hudT <= 0) { this.hudT = .08; pushHud() }
@@ -280,11 +345,15 @@ export default class GameScene extends Phaser.Scene {
       g.fillStyle(G_.blood ? 0xff9aa0 : 0xffffff, G_.blood ? .42 : .8)
       for (let i = 0; i < 60; i++) { const x = (i * 137 + (this.cam.scrollX * .05)) % vw, y = (i * 89) % (vh * .6); g.fillRect(x, y, 2, 2) }
     }
-    const prog = tod / DAY_LEN
-    const sx = vw * prog, sy = vh * .25 + Math.sin(prog * Math.PI) * -vh * .12
-    if (dayF) { g.fillStyle(0xffd76a, 1); g.fillCircle(sx, sy, 18) }
-    else {
-      const mx = vw * (1 - prog), my = vh * .2
+    // 日月完整升落弧：白天进度 u（0 日出→0.5 正午正顶→1 日落），夜晚进度 v 同理（0.5 子夜正顶）
+    const skyLine = vh * .62
+    if (dayF) {
+      const u = clamp(tod / NIGHT_AT, 0, 1)
+      const sx = vw * u, sy = skyLine - Math.sin(u * Math.PI) * vh * .52
+      g.fillStyle(0xffd76a, 1); g.fillCircle(sx, sy, 18)
+    } else {
+      const v = clamp((tod - NIGHT_AT) / (DAY_LEN - NIGHT_AT), 0, 1)
+      const mx = vw * v, my = skyLine - Math.sin(v * Math.PI) * vh * .45
       if (G_.blood) {
         // 血月：红光晕 + 暗红圆盘 + 高光，和天气粒子同时存在
         g.fillStyle(0xff3a2a, .1); g.fillCircle(mx, my, 64)
@@ -404,6 +473,115 @@ export default class GameScene extends Phaser.Scene {
     g.fillStyle(0xffd76a, 1); g.fillRect(bx, by, bw * prog, bh)
     g.fillStyle(0xfff6c8, 1); g.fillRect(bx, by, bw * prog, 1)
     g.lineStyle(1, 0xffd76a, .7); g.strokeRect(bx - 1.5, by - 1.5, bw + 3, bh + 3)
+  }
+  /** 怪物头顶：血条 + 韧性条 + 血量数字（视口外不画） */
+  renderMobBars() {
+    const g = this.mobBarG; g.clear()
+    const c = this.cam
+    const x0 = c.scrollX - 60, x1 = c.scrollX + c.width / c.zoom + 60
+    const y0 = c.scrollY - 60, y1 = c.scrollY + c.height / c.zoom + 60
+    for (const m of G_.mobs) {
+      if (m.dead || m.state === 'buried') continue
+      const px = m.x * T, py = m.y * T
+      if (px < x0 || px > x1 || py < y0 || py > y1) continue
+      const bw = m.boss ? 56 : 30, bh = 4
+      const bx = px - bw / 2, by = py - m.h / 2 * T - 16
+      // 血条
+      g.fillStyle(0x000000, .7); g.fillRect(bx - 1, by - 1, bw + 2, bh + 2)
+      g.fillStyle(0x3a1418, 1); g.fillRect(bx, by, bw, bh)
+      g.fillStyle(m.boss ? 0xff6a4a : 0xe85d5d, 1); g.fillRect(bx, by, bw * clamp(m.hp / m.hpMax, 0, 1), bh)
+      g.fillStyle(0xffffff, .25); g.fillRect(bx, by, bw * clamp(m.hp / m.hpMax, 0, 1), 1)
+      // 韧性条（破韧期间染红）
+      const py2 = by + bh + 1.5
+      g.fillStyle(0x000000, .6); g.fillRect(bx - 1, py2 - .5, bw + 2, 3.5)
+      g.fillStyle(0x4a3a1a, 1); g.fillRect(bx, py2, bw, 2.5)
+      g.fillStyle(m.vuln > 0 ? 0xff8a8a : 0xffd76a, 1); g.fillRect(bx, py2, bw * clamp(m.poise / m.poiseMax, 0, 1), 2.5)
+      // 血量数字
+      let t = this.mobHpTxt.get(m)
+      if (!t) { t = this.add.text(0, 0, '', { fontFamily: 'monospace', fontSize: '9px', color: '#fff', stroke: '#000', strokeThickness: 2 }).setOrigin(0, .5).setDepth(29); this.mobHpTxt.set(m, t); this.hideInUi(t) }
+      t.setPosition(bx + bw + 4, by + bh / 2 + 1)
+      const txt = (m.boss ? '' : 'Lv' + (m.lv || 1) + (m.elite ? '★' : '') + ' ') + Math.max(0, Math.ceil(m.hp))
+      if (t.text !== txt) t.setText(txt)
+      t.setColor(m.elite ? '#ffd76a' : '#ffffff')
+    }
+    for (const [m, t] of this.mobHpTxt) if (m.dead || !G_.mobs.includes(m)) { t.destroy(); this.mobHpTxt.delete(m) }
+  }
+  /** 雷击落点提前预警：天降光柱 + 收缩警戒环 + 中心标记 + 感叹号，颜色区分来源 */
+  renderHazards() {
+    const g = this.hazG; g.clear()
+    const c = this.cam
+    const x0 = c.scrollX - 40, x1 = c.scrollX + c.width / c.zoom + 40
+    for (const h of G_.hazards) {
+      if (h.struck) continue
+      const sx = clamp(Math.floor(h.x), 0, W - 1), sy = surf[sx]
+      const px = h.x * T, py = sy * T
+      if (px < x0 || px > x1) continue
+      const k = clamp(h.t / h.dur, 0, 1)
+      const col = h.from === 'boss' ? 0xff6a4a : (h.from === 'rod' ? 0x9fd4f0 : 0xffe9a0)
+      const blink = .45 + .4 * Math.abs(Math.sin(h.t * 14))
+      g.fillStyle(col, .10 + .12 * k); g.fillRect(px - 3, py - 150, 6, 150)
+      const r = T * (1.5 - .9 * k)
+      g.lineStyle(2, col, blink); g.strokeCircle(px, py - 2, r)
+      g.lineStyle(1, col, blink * .7); g.strokeCircle(px, py - 2, r * .55)
+      g.fillStyle(col, .35 + .45 * k); g.fillCircle(px, py - 2, 3 + 2 * k)
+      g.fillStyle(col, blink); g.fillRect(px - 1.5, py - 34, 3, 10); g.fillCircle(px, py - 20, 2)
+    }
+  }
+  renderFlash() {
+    this.flashG.clear()
+    if (G_.flash > 0) {
+      const c = Phaser.Display.Color.HexStringToColor(G_.flashCol || '#ffffff').color
+      this.flashG.fillStyle(c, clamp(G_.flash, 0, .5) * .8)
+      this.flashG.fillRect(0, 0, this.scale.width, this.scale.height)
+    }
+  }
+  /** 环境粒子：火把火焰/熔岩余烬/魔晶闪光/萤火虫/落叶/血月余烬（渲染侧，用 Math.random 不影响模拟种子） */
+  ambientFx(dt) {
+    if (!G_.started || G_.over || G_.player.dead || G_.parts.length > 360) return
+    const p = G_.player, r = Math.random
+    const x0 = Math.max(0, Math.floor(this.cam.scrollX / T)), x1 = Math.min(W - 1, Math.ceil((this.cam.scrollX + this.scale.width / this.cam.zoom) / T))
+    const y0 = Math.max(0, Math.floor(this.cam.scrollY / T)), y1 = Math.min(H - 1, Math.ceil((this.cam.scrollY + this.scale.height / this.cam.zoom) / T))
+    const surfHere = surf[clamp(Math.floor(p.x), 0, W - 1)]
+    const surface = p.y < surfHere + 4
+    const night = G_.tod >= NIGHT_AT
+    const b = biomeAt(p.x).name
+    // 火把：可见火把轮流冒火苗 + 偶尔升余烬
+    this._torchT = (this._torchT || 0) - dt
+    if (this._torchT <= 0) {
+      this._torchT = .06
+      const vis = G_.torches.filter(t => t.x >= x0 && t.x <= x1 && t.y >= y0 && t.y <= y1)
+      if (vis.length) {
+        const t = vis[(r() * vis.length) | 0]
+        game.addPart({ x: t.x + .5 + (r() - .5) * .2, y: t.y + .3, vx: (r() - .5) * .6, vy: -1.5 - r(), life: .3 + r() * .25, col: r() < .5 ? '#ffb060' : '#ff7a3a', sz: .07 + r() * .06, g: -2, add: true, shape: 'circle', shrink: true })
+        if (r() < .2) game.addPart({ x: t.x + .5, y: t.y + .2, vx: (r() - .5) * 1.2, vy: -2 - r() * 1.5, life: .8 + r() * .6, col: '#ffb060', sz: .05, g: -1, add: true, shape: 'circle', shrink: true, sway: 5 })
+      }
+    }
+    // 熔岩余烬 / 魔晶闪光：随机采样可见格
+    this._tileT = (this._tileT || 0) - dt
+    if (this._tileT <= 0) {
+      this._tileT = .12
+      for (let i = 0; i < 5; i++) {
+        const tx = x0 + ((r() * (x1 - x0 + 1)) | 0), ty = y0 + ((r() * (y1 - y0 + 1)) | 0)
+        const t = getT(tx, ty)
+        if (t === LAVA && r() < .6) game.addPart({ x: tx + r(), y: ty + .2, vx: (r() - .5) * 1.5, vy: -2 - r() * 2.5, life: .6 + r() * .5, col: r() < .5 ? '#ff7a3a' : '#ffb060', sz: .06 + r() * .06, g: -1, add: true, shape: 'circle', shrink: true, sway: 4 })
+        else if (t === 12 && r() < .3) game.addPart({ x: tx + .2 + r() * .6, y: ty + .2 + r() * .6, vx: 0, vy: -.5, life: .5 + r() * .4, col: '#bfe8ff', sz: .06, g: 0, add: true, shape: 'circle', shrink: true })
+      }
+    }
+    // 地表氛围：夜晚萤火虫（草原/密林）、密林落叶、血月余烬
+    this._ambT = (this._ambT || 0) - dt
+    if (this._ambT <= 0 && surface && x1 > x0) {
+      this._ambT = .25
+      const tx = x0 + ((r() * (x1 - x0 + 1)) | 0)
+      if (night && (b === '草原' || b === '密林') && r() < .6) {
+        game.addPart({ x: tx + r(), y: surf[tx] - 1 - r() * 3, vx: (r() - .5) * .8, vy: (r() - .5) * .5, life: 2 + r() * 2, col: '#c8e86a', sz: .05 + r() * .03, g: 0, add: true, shape: 'circle', sway: 3, a0: .8 })
+      }
+      if (!night && b === '密林' && r() < .7) {
+        game.addPart({ x: tx + r(), y: surf[tx] - 6 - r() * 4, vx: .5 + r(), vy: 1 + r(), life: 2.5, col: r() < .5 ? '#6a9a4a' : '#8aaa5a', sz: .08, g: .5, sway: 4 })
+      }
+      if (G_.blood && r() < .8) {
+        game.addPart({ x: tx + r(), y: surf[tx] - r() * 2, vx: (r() - .5) * 1.5, vy: -1.5 - r() * 2, life: 1 + r() * 1.2, col: '#ff5a4a', sz: .05 + r() * .04, g: -.5, add: true, shape: 'circle', shrink: true, sway: 3, a0: .7 })
+      }
+    }
   }
   renderWeather() {
     const wt = G_.weather.type

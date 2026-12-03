@@ -16,6 +16,13 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
 .hpfill { height: 100%; background: linear-gradient(#ff7a7a, #d83a3a); transition: width .15s; }
 .hpbar span { position: absolute; inset: 0; text-align: center; font-size: 12px; line-height: 16px; text-shadow: 0 1px 2px #000; }
 .stats { margin-top: 6px; font-size: 12px; color: #c8d2e4; text-shadow: 0 1px 2px #000; }
+.lvrow { display: flex; align-items: center; gap: 6px; margin-top: 4px; width: 220px; }
+.lvtag { font-size: 11px; font-weight: 700; color: #9ad4ff; background: #10203a; border: 1px solid #2a4a7a; padding: 1px 5px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.lvtag.maxed { color: #ffd76a; border-color: #7a5a1a; background: #2a2010; }
+.xpbar { flex: 1; height: 6px; background: #101826; border: 1px solid #000; box-shadow: 0 0 0 1px #2a3a5a; }
+.xpfill { height: 100%; background: linear-gradient(#8fd4ff, #3a7ad8); transition: width .15s; }
+.xpfill.maxed { background: linear-gradient(#ffe9a0, #d8a03a); }
+.xptxt { font-size: 10px; color: #9fb4d8; text-shadow: 0 1px 2px #000; white-space: nowrap; }
 
 .hud-tc { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); text-align: center; max-width: 46vw; }
 .quest { font-size: 13px; color: #ffd76a; text-shadow: 0 1px 3px #000; background: rgba(10,14,24,.6); padding: 4px 12px; border: 1px solid #3a4a6a; }
@@ -30,6 +37,10 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
 .bossname .rage { color: #ff4a4a; font-weight: 700; margin-left: 6px; }
 .bosshp { height: 12px; background: #2a1418; border: 2px solid #000; box-shadow: 0 0 0 2px #6a2a30; }
 .bossfill { height: 100%; background: linear-gradient(#ffb06a, #e85a2a); transition: width .15s; }
+.bosshpnum { margin-left: 8px; font-size: 11px; color: #ffd7c8; font-family: monospace; }
+.bosspoise { height: 5px; margin-top: 3px; background: #241c08; border: 1px solid #000; box-shadow: 0 0 0 1px #4a3a1a; }
+.poisefill { height: 100%; background: linear-gradient(#ffe9a0, #d8a832); transition: width .15s; }
+.poisefill.broken { background: #ff8a8a; }
 
 .hotbar { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); }
 .hotrow { display: flex; gap: 4px; align-items: center; }
@@ -85,8 +96,12 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
 .gcount { float: right; font-size: 10px; color: #5a6c88; letter-spacing: 0; font-weight: 400; }
 /* 装备竖列 */
 .eqrow { display: flex; gap: 12px; align-items: flex-start; }
-.eqstack { display: flex; flex-direction: column; gap: 6px; }
-.eqcell { position: relative; width: 58px; height: 52px; background: #141c2c; border: 2px solid #2a3a5a; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; touch-action: none; user-select: none; }
+.eqcol { display: flex; flex-direction: column; gap: 4px; }
+.eqlabel { font-size: 10px; color: #7a8aa8; }
+.eqstack { display: grid; gap: 5px; }
+.eqstack.main { grid-template-columns: repeat(4, 48px); }
+.eqstack.acc { grid-template-columns: repeat(5, 48px); }
+.eqcell { position: relative; width: 48px; height: 46px; background: #141c2c; border: 2px solid #2a3a5a; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; touch-action: none; user-select: none; }
 .eqcell.filled { border-color: #4a6a9a; }
 .eqcell.dragging { border-color: #8fd4f0; opacity: .5; }
 .eqcell:hover { background: #182234; }
@@ -96,6 +111,20 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
 .eqinfo { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .eqheld { font-size: 11px; color: #8fa8c8; }
 .eqheld b { color: #ffd76a; font-weight: 600; }
+.rdesc { font-size: 10px; color: #9fb4d8; margin-top: 3px; line-height: 1.4; }
+.itemtip { position: fixed; z-index: 100000; pointer-events: none; width: max-content; min-width: 156px; max-width: min(380px, 92vw); background: rgba(10, 16, 28, .97); border: 1px solid #3a4a6a; border-radius: 4px; box-shadow: 0 6px 18px rgba(0, 0, 0, .55); padding: 8px 12px; }
+.itemtip .tname { font-size: 13px; font-weight: 700; margin-bottom: 4px; letter-spacing: .3px; }
+.itemtip .tline { font-size: 12px; color: #c8d2e4; line-height: 1.6; white-space: nowrap; }
+/* 像素物品图标（替代 emoji，跨平台一致） */
+.iimg { image-rendering: pixelated; display: block; pointer-events: none; }
+.bagcell .iimg { width: 30px; height: 30px; }
+.slot .iimg { width: 26px; height: 26px; margin: auto; }
+.bslot .iimg { width: 22px; height: 22px; margin: 0 auto; }
+.eqcell .iimg { width: 24px; height: 24px; }
+.rcard .iimg { width: 20px; height: 20px; }
+.scard .iimg { width: 20px; height: 20px; }
+.dragghost .iimg { width: 26px; height: 26px; }
+.slot .cnt, .bagcell .bnum, .bslot .bcnt { background: rgba(8, 10, 16, .78); border: 1px solid rgba(255, 215, 106, .35); border-radius: 3px; padding: 0 3px; font-weight: 700; }
 /* 背包网格 9 列 */
 .baggrid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; }
 .bagcell { position: relative; aspect-ratio: 1 / 1; background: rgba(20,28,44,.9); border: 1px solid #2a3a5a; display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; user-select: none; }
@@ -129,8 +158,8 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
 .bslot.sel { border-color: #ffd76a; box-shadow: 0 0 8px #ffd76a66; }
 .bslot .bkey { position: absolute; top: 1px; left: 3px; font-size: 9px; color: #7a8aa8; }
 .bslot .bic { font-size: 18px; line-height: 20px; }
-.bslot .bname { font-size: 10px; color: #d8e2f4; }
-.bslot .bcnt { font-size: 9px; color: #ffd76a; }
+.bslot .bname { font-size: 10px; color: #d8e2f4; line-height: 1.15; text-align: center; width: 100%; padding: 0 2px; }
+.bslot .bcnt { position: absolute; bottom: 1px; right: 2px; font-size: 9px; color: #ffd76a; }
 
 /* 商店 */
 .shopbar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -187,6 +216,7 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
 .cmats .mat.lack em { color: #c05a5a; }
 .mdot { width: 6px; height: 6px; display: inline-block; }
 .ghead { font-size: 12px; color: #ffd76a; margin: 6px 0 4px; letter-spacing: 2px; }
+.barpanel .ghead { display: flex; align-items: center; gap: 6px; }
 .eqslots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; }
 .eqslot { background: #141c2c; border: 1px solid #3a4a6a; padding: 8px; min-height: 86px; display: flex; flex-direction: column; gap: 4px; }
 .eqlabel { font-size: 11px; color: #7a8aa8; }
@@ -239,6 +269,9 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
   .hpbar { width: 150px; height: 16px; }
   .hpbar span { font-size: 10px; line-height: 12px; }
   .stats { font-size: 10px; margin-top: 4px; }
+  .lvrow { width: 150px; gap: 4px; margin-top: 3px; }
+  .lvtag { font-size: 9px; padding: 0 4px; }
+  .xptxt { font-size: 8px; }
   .hud-tc { top: calc(6px + env(safe-area-inset-top)); max-width: 56vw; }
   .quest { font-size: 11px; padding: 3px 8px; }
   .poi { font-size: 10px; }
@@ -288,8 +321,9 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
   .invscroll { flex: 1 1 auto; min-height: 0; max-height: none; overscroll-behavior: contain; }
   .invlayout { grid-template-columns: 1fr; gap: 8px; }
   .eqrow { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-  .eqstack { flex-direction: row; }
-  .eqcell { width: 54px; height: 44px; }
+  .eqstack.main { grid-template-columns: repeat(4, 44px); }
+  .eqstack.acc { grid-template-columns: repeat(5, 44px); }
+  .eqcell { width: 44px; height: 42px; }
   .statsum { font-size: 11px; gap: 8px; }
   .baggrid { grid-template-columns: repeat(auto-fill, 44px); justify-content: center; gap: 5px; }
   .bagcell .bic { font-size: 17px; line-height: 18px; }
@@ -298,7 +332,9 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
   .ipanel { padding: 5px 8px 7px; }
   .ghead { margin: 2px 0 3px; font-size: 11px; }
   .gsub { display: none; }
-  .eqcell { width: 52px; height: 42px; }
+  .eqcell { width: 40px; height: 40px; }
+  .eqstack.main { grid-template-columns: repeat(4, 40px); }
+  .eqstack.acc { grid-template-columns: repeat(5, 40px); }
   .statsum { font-size: 10px; gap: 7px; flex-wrap: wrap; margin-top: 4px; }
   .barpanel .ghead { margin-bottom: 2px; }
   .barstrip { gap: 4px; flex-wrap: nowrap; justify-content: center; }
@@ -307,4 +343,11 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
   .bslot .bkey { font-size: 8px; }
   .dragghost { font-size: 28px; }
   .n-card-header__main { font-size: 15px !important; }
+}
+@media (max-width: 900px) {
+  .bagcell .iimg { width: 24px; height: 24px; }
+  .slot .iimg { width: 22px; height: 22px; }
+  .bslot .iimg { width: 18px; height: 18px; }
+  .eqcell .iimg { width: 20px; height: 20px; }
+  .rcard .iimg, .scard .iimg { width: 18px; height: 18px; }
 }

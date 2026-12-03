@@ -1,0 +1,12 @@
+import puppeteer from 'puppeteer-core'
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const b = await puppeteer.launch({ executablePath: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', headless: true, args: ['--no-sandbox'] })
+const p = await b.newPage()
+await p.setViewport({ width: 1280, height: 720 })
+p.on('pageerror', e => console.log('PAGEERROR:', e.message))
+p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('CONSOLE', m.type(), m.text()) })
+await p.goto('file:///D:/file/YT-XG.github.io/games/side-rogue/index.html')
+await sleep(6000)
+const st = await p.evaluate(() => ({ ready: window.__ready, has: !!window.__game, err: window.__bootErr || null }))
+console.log(JSON.stringify(st))
+await b.close()
