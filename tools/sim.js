@@ -131,6 +131,7 @@ function load(rel) {
 }
 
 load('00-base.js');
+load('01-dmg.js');
 const itemFiles = fs.readdirSync(path.join(JS_DIR, 'items'))
   .filter(function (f) { return /\.js$/.test(f) && f !== 'pool.js'; })
   .sort();

@@ -15,11 +15,11 @@
      12 秒，不能无缝衔接下一轮。 */
 'use strict';
 
-var MILK_ULT = { cd: 12.0, dur: 12.0, pctPerSec: 0.07, shield: 500 };
+var MILK_ULT = { cd: 12.0, dur: 12.0, pctPerSec: 0.085, shield: 800 };
 
 TYPES.milk = {
   key: 'milk', name: '野生狗奶', role: '全域压制 / 领域',
-  r: 26, maxHp: 2000, baseSpeed: 200, atk: 100, def: 90,
+  r: 26, maxHp: 2000, baseSpeed: 200, atk: 200, def: 90,
   /* 数值已按 2000 HP 口径校准：百分比伤害不再乘 dmgScale */
   calibrated: true,
   /* 保留撞击判定，但 onAttack 恒为 0：贴上去不掉血 */
@@ -32,8 +32,8 @@ TYPES.milk = {
   },
   ultimate: {
     name: '奶狗领域', cd: MILK_ULT.cd, windup: 0.35,
-    text: '12 秒冷却，无条件发动：原地无敌展开领域，每秒对所有敌人造成其自身 7% 最大生命的伤害，持续 12 秒；' +
-      '自身获得 500 点护盾，护盾被打破时领域立即中断并重新读秒 12 秒'
+    text: '12 秒冷却，无条件发动：原地无敌展开领域，每秒对所有敌人造成其自身 8.5% 最大生命的伤害，持续 12 秒；' +
+      '自身获得 800 点护盾，护盾被打破时领域立即中断并重新读秒 12 秒'
   },
   passive: {
     name: '无',
@@ -41,7 +41,7 @@ TYPES.milk = {
   },
 
   /* 领域参数（唯一可调入口）
-     · pctPerSec 每秒扣除目标最大生命的比例（0.07 = 7%）
+     · pctPerSec 每秒扣除目标最大生命的比例（0.085 = 8.5%）
      · dur       领域持续时间（秒）
      · shield    打断护盾（打空即中断，同时用作护盾条分母） */
   drain: { pctPerSec: MILK_ULT.pctPerSec, dur: MILK_ULT.dur },

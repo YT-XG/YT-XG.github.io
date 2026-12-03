@@ -142,7 +142,7 @@ function dogUltLaserTick(u, dt) {
 
 TYPES.dog = {
   key: 'dog', name: '大狗', role: '远程 / 团队增益',
-  r: 28, maxHp: 2000, baseSpeed: 205, atk: 100, def: 90,
+  r: 28, maxHp: 2000, baseSpeed: 205, atk: 210, def: 90,
   energyMax: 100, energyRegen: 2.0,
   /* 数值已按 2000 HP 口径校准：伤害不再乘 dmgScale */
   calibrated: true,

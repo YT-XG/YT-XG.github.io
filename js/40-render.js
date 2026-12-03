@@ -3251,13 +3251,20 @@ var renderDirty = true;
 var renderHadFx = false;
 function markRenderDirty() { renderDirty = true; }
 
+/* pixelfx 精灵特效的两层（贴地 / 压在最上）。
+   40-render 只做转发：数量、寿命、淡出都在 js/48-pfx.js 里管，这里不改任何状态。 */
+function pfxDraw(layer) {
+  if (typeof PFX !== 'undefined' && PFX) PFX.draw(layer);
+}
+
 function render() {
   /* 后台赔率模拟（第 83 条）期间画布上显示的是赛事棋盘，这里停画：
      模拟状态和当前对局无关，绘制只会白白耗掉低端机的帧预算 */
   if (typeof oddsRunning !== 'undefined' && oddsRunning) return;
 
   var hasFx = !!(particles.length || rings.length || floaters.length || ultBeams.length ||
-    (typeof bossMergeFx !== 'undefined' && bossMergeFx));
+    (typeof bossMergeFx !== 'undefined' && bossMergeFx) ||
+    (typeof PFX !== 'undefined' && PFX && PFX.busy()));
   /* 非战斗阶段：只有在「脏」、还有特效 / 赛事击杀演出在播、或特效刚刚播完
      需要补一帧干净画面时才画（否则最后一帧会残留半空中的粒子）。
      结算横幅出现时死亡粒子与扩散环还没播完，这里让它们继续动完再停。 */
@@ -3334,6 +3341,7 @@ function render() {
   drawForgeZones();   // 铁砧「熔铁领域」（贴地，压在预警圆之下）
   drawAnvilMarks();   // 铁砧落点预警圆（贴地）
   drawSpearGroundFx(); // 长矛地裂（贴地，压在单位之下）
+  pfxDraw('back');     // pixelfx 贴地层：冰霜面、冲击坑、法阵这类躺在地上的特效
 
   for (var i = 0; i < units.length; i++) drawTrail(units[i]);
   drawBombs();
@@ -3358,6 +3366,7 @@ function render() {
   drawBossNuke();     // 终末震荡大招演出（白闪 / 冲击波 / 光柱 / 碎晶，最上层）
 
   // 状态挂件：附魔 / 护盾 / 控制效果，画在所有战斗元素之上
+  pfxDraw('front');    // pixelfx 前景层：命中闪光、治疗光、雷击这类压在最上的特效
   for (var si = 0; si < sorted.length; si++) drawUnitStatus(sorted[si]);
 
   ctx.restore();

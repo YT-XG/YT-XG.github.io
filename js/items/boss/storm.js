@@ -477,6 +477,8 @@ function stormResolveMark(u, m) {
   /* [FX] 落雷整体表现：华丽雷柱由 stormBolts 层绘制（见 drawStormFx） */
   stormPushBolt(m.x, m.y, m.r, m.ult);
   ring(m.x, m.y, 8, m.r, 0.32, '#dbe8ff');
+  /* [FX] 万雷归一的落点额外挂一张「雷痕」（pixelfx 接触电弧的蕨状焦痕，贴地） */
+  if (m.ult) pfx('lightning/zap-hit', m.x, m.y - 8, { scale: 1.0, alpha: 0.8, layer: 'back' });
   shake = Math.min(9, shake + (m.ult ? 3.2 : 1.6));
   if (typeof sfxPlay === 'function') sfxPlay('bomb');
 }
@@ -981,6 +983,9 @@ function stormStartUlt1(u) {
   ring(u.x, u.y, u.r, u.r + 160, 0.8, '#dbe8ff');
   ring(u.x, u.y, u.r, u.r + 90, 0.5, '#7ff0ff');
   shake = Math.max(shake, 10);
+  /* [FX] 蓄能球（pixelfx）：截断 2.3s 丢掉上游尾巴的烟尘，6 秒蓄力用两次接力铺满 */
+  pfx('lightning/charge-up', u.x, u.y + u.r * 0.6, { scale: 1.5, layer: 'back', alpha: 0.85, dur: 2.3 });
+  pfx('lightning/charge-up', u.x, u.y + u.r * 0.6, { scale: 1.5, layer: 'back', alpha: 0.7, delay: 2.4, dur: 2.3 });
 }
 
 function stormUpdateUlt1(u, dt) {
@@ -1057,6 +1062,9 @@ function stormStartUlt2(u) {
   ring(u.x, u.y, u.r, u.r + 200, 0.9, '#eaf4ff');
   ring(u.x, u.y, u.r, u.r + 120, 0.55, '#b98aff');
   shake = Math.max(shake, 12);
+  /* [FX] 蓄能球（pixelfx）：4 秒蓄力 → 第一次铺 0～2.3s，第二次 1.9s 接力到脉冲开始 */
+  pfx('lightning/charge-up', u.x, u.y + u.r * 0.6, { scale: 1.5, layer: 'back', alpha: 0.85, dur: 2.3 });
+  pfx('lightning/charge-up', u.x, u.y + u.r * 0.6, { scale: 1.5, layer: 'back', alpha: 0.7, delay: 1.9, dur: 2.3 });
 }
 
 function stormUpdateUlt2(u, dt) {
@@ -1110,6 +1118,8 @@ function stormUlt2Pulse(u, safeR) {
     stormPushBolt(v.x, v.y, v.r + 20, true);
     ring(v.x, v.y, v.r, v.r + 44, 0.35, '#eaf4ff');
     burst(v.x, v.y, 12, '#eaf4ff', 300);
+    /* [FX] 接触电弧（pixelfx）：每次脉冲只给前 2 个目标挂，避免 30 个实例互相顶掉 */
+    if (hit < 2) pfx('lightning/zap-hit', v.x, v.y - v.r * 0.25, { scale: 0.85, alpha: 0.9 });
     hit++;
   }
   /* [FX] 雷神黄昏：全屏白闪 + 从外向内收缩的雷环（safeR 是安全区半径） */

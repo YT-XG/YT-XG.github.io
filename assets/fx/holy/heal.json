@@ -1,0 +1,20 @@
+{
+ "pixelfx": {
+  "id": "holy/heal",
+  "name": "Heal",
+  "image": "heal.png",
+  "fw": 54,
+  "fh": 84,
+  "cols": 9,
+  "rows": 6,
+  "n": 47,
+  "fps": 24,
+  "loop": false,
+  "px": 27,
+  "py": 73,
+  "duration": 1.9
+ },
+ "op": [
+  "png"
+ ]
+}

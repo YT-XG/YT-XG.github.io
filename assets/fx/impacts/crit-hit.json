@@ -1,0 +1,20 @@
+{
+ "pixelfx": {
+  "id": "impacts/crit-hit",
+  "name": "Critical hit",
+  "image": "crit-hit.png",
+  "fw": 174,
+  "fh": 131,
+  "cols": 5,
+  "rows": 5,
+  "n": 23,
+  "fps": 24,
+  "loop": false,
+  "px": 77,
+  "py": 102,
+  "duration": 0.9
+ },
+ "op": [
+  "png"
+ ]
+}

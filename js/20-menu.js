@@ -115,8 +115,8 @@ function detailHtml(team) {
   }
 
   html += '<div class="d-more">';
-  html += '<div class="d-hint">红青组合按面板数值直接结算（含防御减伤）；其余角色仍为基准值 ×' +
-    (BALANCE.dmgScale || 1).toFixed(2) + '（百分比机制不受影响）</div>';
+  html += '<div class="d-hint">伤害按统一公式结算：基数 × 倍率 × 增伤 × 易伤 × 抗性 × 防御减伤 K/(D×(1−无视)×(1−降防)+K)，K = ' +
+    ((BALANCE.dmg && BALANCE.dmg.defK) || 100) + '</div>';
   for (var i = 0; i < keys.length; i++) {
     var c = POOL_BY_KEY[keys[i]];
     if (!c) continue;
@@ -126,7 +126,9 @@ function detailHtml(team) {
       var d = TYPES[c.units[j]];
       html += '<div class="d-stats">' +
         '<span class="hp">' + d.maxHp + ' HP</span>' +
-        '<span>' + d.baseSpeed + ' px/s</span>' +
+        '<span>速度 ' + Math.round(d.baseSpeed / ((BALANCE.dmg && BALANCE.dmg.speedPx) || 2)) +
+          '（' + d.baseSpeed + ' px/s）</span>' +
+        (d.elem ? '<span>' + elemLabel(d.elem) + '属性</span>' : '') +
         (d.def
           ? '<span>攻击 ' + d.atk + '</span><span>防御 ' + d.def + '</span>'
           : '<span>攻击 ×' + d.atk.toFixed(2) + '</span>') +
@@ -189,8 +191,9 @@ function bossDetailHtml() {
     html += '<div class="d-unit"><b>' + (i + 1) + '. ' + d.name + '</b>' +
       '<span>' + deskEsc(d.role) + (d.bossLock ? ' · 锁 1 血' : '') + '</span>' +
       '<div class="d-stats"><span class="hp">' + hpText + '</span>' +
-      '<span>' + d.baseSpeed + ' px/s</span>' +
-      '<span>攻击 ×' + d.atk.toFixed(2) + '</span>' +
+      '<span>速度 ' + Math.round(d.baseSpeed / ((BALANCE.dmg && BALANCE.dmg.speedPx) || 2)) +
+        '（' + d.baseSpeed + ' px/s）</span>' +
+      '<span>' + (d.def ? '攻击 ' + d.atk : '攻击 ×' + d.atk.toFixed(2)) + '</span>' +
       (d.shieldMax ? '<span>护盾 ' + d.shieldMax + '</span>' : '') + '</div>';
 
     // 技能：新 BOSS 用 skills 数组（3 个以上），旧 BOSS 仍读单个 skill
@@ -216,8 +219,9 @@ function bossDetailHtml() {
     html += '<div class="d-unit"><b>' + (B.units.length + 1) + '. ' + core.name + '（合体）</b>' +
       '<span>' + deskEsc(core.role) + '</span>' +
       '<div class="d-stats"><span class="hp">' + core.maxHp + ' HP</span>' +
-      '<span>' + core.baseSpeed + ' px/s</span>' +
-      '<span>攻击 ×' + core.atk.toFixed(2) + '</span></div>' +
+      '<span>速度 ' + Math.round(core.baseSpeed / ((BALANCE.dmg && BALANCE.dmg.speedPx) || 2)) +
+        '（' + core.baseSpeed + ' px/s）</span>' +
+      '<span>' + (core.def ? '攻击 ' + core.atk : '攻击 ×' + core.atk.toFixed(2)) + '</span></div>' +
       '<p class="d-row"><em class="k skill">技能</em>' + deskEsc(core.skill.name) + '：' + deskEsc(core.skill.text) + '</p>' +
       (core.ultimate ? '<p class="d-row"><em class="k ult">终结技</em>' + deskEsc(core.ultimate.name) + '：' + deskEsc(core.ultimate.text) + '</p>' : '') +
       '<p class="d-row"><em class="k rage">狂暴</em>' + rageSummary(core.key) + '</p>' +
@@ -1370,6 +1374,7 @@ function openMenu() {
   paused = false;
   speedMul = 1;
   units = []; particles = []; rings = []; floaters = []; bombs = []; arrows = []; icePatches = [];
+  if (typeof PFX !== 'undefined' && PFX) PFX.clear();   // pixelfx 精灵特效跨局不残留
   waters = [];
   anvilMarks = [];
   seeds = []; vines = []; reviveQueue = [];

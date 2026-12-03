@@ -156,6 +156,7 @@ function oddsFxRestore() {
 /* ---------- 单局：用引擎真跑，但不碰 DOM ---------- */
 function oddsInitMatch(aRoles, bRoles, swap) {
   units = []; particles = []; rings = []; floaters = []; bombs = []; arrows = []; icePatches = [];
+  if (typeof PFX !== 'undefined' && PFX) PFX.clear();   // pixelfx 精灵特效跨局不残留
   anvilMarks = []; seeds = []; vines = []; reviveQueue = []; waters = [];
   if (typeof bucketDrops !== 'undefined') bucketDrops = [];
   if (typeof stormBolts !== 'undefined') { stormBolts = []; stormChains = []; stormFlash = 0; }
@@ -455,6 +456,7 @@ function previewHash(str) {
 
 function previewInit(aKeys, bKeys, size, mode, swap, seed) {
   units = []; particles = []; rings = []; floaters = []; bombs = []; arrows = []; icePatches = [];
+  if (typeof PFX !== 'undefined' && PFX) PFX.clear();   // pixelfx 精灵特效跨局不残留
   anvilMarks = []; seeds = []; vines = []; reviveQueue = []; waters = []; ultBeams = [];
   if (typeof bucketDrops !== 'undefined') bucketDrops = [];
   if (typeof stormBolts !== 'undefined') { stormBolts = []; stormChains = []; stormFlash = 0; }

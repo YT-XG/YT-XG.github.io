@@ -31,7 +31,7 @@ var BOW_ULT = { pct: 1.8, speed: 720, life: 1.2, hitR: 12 };
 
 TYPES.bow = {
   key: 'bow', name: '弓箭', role: '远程 / 持续伤害',
-  r: 22, maxHp: 2000, baseSpeed: 280, atk: 100, def: 80,
+  r: 22, maxHp: 2000, baseSpeed: 280, atk: 200, def: 80,
   /* 能量只来自命中，不再有被动回能 */
   energyMax: 100,
   /* 数值已按 2000 HP 口径校准：伤害不再乘 dmgScale */

@@ -1,0 +1,20 @@
+{
+ "pixelfx": {
+  "id": "explosions/small-explosion",
+  "name": "Explosion",
+  "image": "small-explosion.png",
+  "fw": 214,
+  "fh": 224,
+  "cols": 12,
+  "rows": 11,
+  "n": 131,
+  "fps": 24,
+  "loop": false,
+  "px": 103,
+  "py": 181,
+  "duration": 5.4
+ },
+ "op": [
+  "png"
+ ]
+}

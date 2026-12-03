@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>MC 方块对决 · 组合作战</title>
+<link rel="stylesheet" href="css/fonts.css?v=20261126a" />
+<link rel="stylesheet" href="css/style.css?v=20261126a" />
+<link rel="stylesheet" href="css/mobile.css?v=20261126a" media="(max-width: 980px), (max-height: 480px), (pointer: coarse)" />
+<link rel="stylesheet" href="css/mobi.css?v=20261126a" />
+<link rel="stylesheet" href="css/adventure.css?v=20261126a" />
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>MC 方块对决 <em>角色池组合作战 · 红青组合算 1 个整体</em></h1>
+    <div class="hint"><kbd>R</kbd> 重开 · <kbd>空格</kbd> 暂停 · <kbd>F</kbd> 加速 · <kbd>Esc</kbd> 主菜单</div>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" width="1290" height="600"></canvas>
+    <div class="hud">
+      <div class="team a">
+        <div class="tname" id="nameA">红方 · 红石块 + 青金石块</div>
+        <div class="bar"><i id="hpA"></i></div>
+        <div class="roster" id="rosterA"></div>
+      </div>
+      <div class="clock"><b id="timer">180</b><small id="timerLabel">SEC</small></div>
+      <div class="team b">
+        <div class="tname" id="nameB">蓝方 · 长矛</div>
+        <div class="bar b"><i id="hpB"></i></div>
+        <div class="roster" id="rosterB"></div>
+      </div>
+    </div>
+    <div class="banner" id="banner"><strong></strong><em></em></div>
+    <div class="boss-cry" id="bossCry"><b></b><span></span></div>
+    <div class="result" id="result">
+      <div class="result-card">
+        <div class="result-kicker" id="resKicker">对局结束</div>
+        <h2 id="resTitle">红方 胜利</h2>
+        <p id="resSub"></p>
+        <div class="result-grid" id="resStats"></div>
+        <div class="result-acts">
+          <button class="primary" id="resAgain" type="button">再来一局</button>
+          <button id="resNext" type="button">下一局</button>
+          <button id="resChange" type="button">换阵容</button>
+          <button id="resGhost" type="button">复制幽灵链接</button>
+          <button id="resHome" type="button">主菜单</button>
+        </div>
+      </div>
+    </div>
+  <div class="tour-panel" id="tourPanel"></div>
+  <div class="tour-board" id="tourBoard"></div>
+  <div class="tour-fx" id="tourFx"></div>
+  <div class="rotate-tip" id="rotateTip"><span class="rotate-icon" aria-hidden="true"></span><b>请使用横屏游玩</b><span>本游戏为横向场地，请将手机旋转至横屏后开始对战</span></div>
+
+  </div>
+
+  <div class="home show" id="home">
+    <div class="home-shell">
+      <section class="home-hero">
+        <div class="home-brand">
+          <span class="home-kicker"><i class="hk-dot"></i>MC · VOXEL DUEL</span>
+          <h2 class="home-title"><span class="ht-out">赛博斗蛐蛐</span><span class="ht-in">赛博斗蛐蛐</span></h2>
+          <div class="home-subline">
+            <span class="home-ver" id="homeVer">v26.11.260</span>
+            <span class="home-tag">1v1 → 6v6</span>
+            <span class="home-tag dim">台球式物理</span>
+          </div>
+          <p class="home-desc">匀速直线运动 · 只有技能与撞墙才转向 · 角色池组合作战</p>
+        </div>
+        <div class="home-stats">
+          <div class="hs"><i>COINS</i><b id="homeCoins">1000</b><span>金币</span></div>
+          <div class="hs"><i>SEASON</i><b id="homeSeason">S1</b><span>赛季</span></div>
+        </div>
+        <div class="home-roster" id="homeRoster"></div>
+        <div class="home-by">by YT_XG <em>·</em> MC BLOCK DUEL</div>
+        <div class="home-voxel" aria-hidden="true">
+          <svg viewBox="0 0 360 360">
+            <ellipse cx="150" cy="300" rx="132" ry="26" fill="rgba(0,0,0,.42)"/>
+            <ellipse cx="228" cy="166" rx="62" ry="13" fill="rgba(0,0,0,.35)"/>
+            <g class="vx" style="--t:#ffa48d;--l:#e03a26;--r:#8f1c12" transform="translate(34,152)">
+              <path class="t" d="M0 34 L60 0 L120 34 L60 68 Z"/>
+              <path class="l" d="M0 34 L60 68 L60 136 L0 102 Z"/>
+              <path class="r" d="M120 34 L60 68 L60 136 L120 102 Z"/>
+            </g>
+            <g class="vx" style="--t:#a9c8ff;--l:#3f6ee0;--r:#1d3d9c" transform="translate(188,66) scale(.62)">
+              <path class="t" d="M0 34 L60 0 L120 34 L60 68 Z"/>
+              <path class="l" d="M0 34 L60 68 L60 136 L0 102 Z"/>
+              <path class="r" d="M120 34 L60 68 L60 136 L120 102 Z"/>
+            </g>
+            <g class="vx" style="--t:#ffd98a;--l:#e0a13a;--r:#8f5c12" transform="translate(244,224) scale(.34)">
+              <path class="t" d="M0 34 L60 0 L120 34 L60 68 Z"/>
+              <path class="l" d="M0 34 L60 68 L60 136 L0 102 Z"/>
+              <path class="r" d="M120 34 L60 68 L60 136 L120 102 Z"/>
+            </g>
+          </svg>
+        </div>
+      </section>
+
+      <section class="home-actions">
+        <div class="ha-head"><b>选择模式</b><span>SELECT MODE</span></div>
+        <div class="ha-grid">
+          <button class="home-big adventure" type="button" id="homeAdventure">
+            <i class="hb-no">EXPEDITION</i>
+            <span class="hb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="m12 2 8 5v10l-8 5-8-5V7z"/><path d="m8 8 4-2 4 2-4 2zM8 14l4 2 4-2"/></svg></span>
+            <b>秘境试炼 <i>2 试炼</i></b>
+            <span class="hb-desc">卡牌自走棋 · 90 张牌库 · 海克斯 / 装备 / 双 BOSS</span>
+            <em>开始远征<i>→</i></em>
+          </button>
+          <button class="home-big" type="button" data-go="solo">
+            <i class="hb-no">01</i>
+            <span class="hb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="2.5" y="3.5" width="8" height="8" rx="1.6"/><rect x="13.5" y="12.5" width="8" height="8" rx="1.6"/><path d="M10.5 14.5h3M10.5 9.5h3" stroke-dasharray="2 3"/></svg></span>
+            <b>单机模式</b>
+            <span class="hb-desc">1–6 人 · 同时 / 接力上场</span>
+            <em>进入<i>→</i></em>
+          </button>
+          <button class="home-big dim" type="button" data-go="online">
+            <i class="hb-no">02</i>
+            <span class="hb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="5" cy="12" r="2.4"/><circle cx="19" cy="5.5" r="2.4"/><circle cx="19" cy="18.5" r="2.4"/><path d="M7.2 11 16.8 6.2M7.2 13 16.8 17.8"/></svg></span>
+            <b>联机模式</b>
+            <span class="hb-desc">探索中，先用单机 / 赛事模式</span>
+            <em>敬请期待</em>
+          </button>
+          <button class="home-big tour" type="button" data-go="tour">
+            <i class="hb-no">03</i>
+            <span class="hb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4.4v2A4 4 0 0 0 8 11M17 5h2.6v2A4 4 0 0 1 16 11"/><path d="M12 14v4M8.5 20h7"/></svg></span>
+            <b><i id="homeSeasonBtn">S1</i> 赛事模式</b>
+            <span class="hb-desc">8 / 16 人 · 平衡抽签 · 双败淘汰</span>
+            <em>进入<i>→</i></em>
+          </button>
+          <button class="home-big bossmode" type="button" data-go="boss">
+            <i class="hb-no">04</i>
+            <span class="hb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4.5 8.5 8 4l4 3 4-3 3.5 4.5v9.5a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2z"/><path d="M9 13.5h2M13 13.5h2M9 17h6"/></svg></span>
+            <b>BOSS 战 · 5v1</b>
+            <span class="hb-desc">红青双子锁血 → 合体紫晶核心 · 免疫控制</span>
+            <em>讨伐<i>→</i></em>
+          </button>
+          <button class="home-big codex" type="button" id="homeAdventureCodex">
+            <i class="hb-no">CODEX</i>
+            <span class="hb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/><path d="M8 7h8M8 10.5h6"/></svg></span>
+            <b>秘境图鉴</b>
+            <span class="hb-desc">环境 / 海克斯 / 装备 / 节点 / 角色全收录</span>
+            <em>翻阅<i>→</i></em>
+          </button>
+        </div>
+        <button class="home-daily" type="button" data-go="daily">
+          <span class="hd-tag">TODAY</span>
+          <b>每日挑战</b>
+          <span id="dailyHint">固定种子 · 2v2 · 2 分钟</span>
+          <em>开战<i>→</i></em>
+        </button>
+
+        <div class="home-round">
+          <div class="round-pick" id="roundPick"></div>
+        </div>
+        <div class="home-note">
+          <div><b>玩法</b>匀速直线 · 只有技能 / 撞墙才转向</div>
+          <div><b>模式</b>1v1 / 2v2 / 3v3 · 最多 6v6 · 同时 / 接力</div>
+          <div><b>赛事</b>8 / 16 人 · 小组赛 BO2 → 双败 → BO5</div>
+        </div>
+      </section>
+
+      <div class="home-build">
+        <span>SYS · 26.11</span><span>CANVAS 2D</span><span>ZERO DEPENDENCY</span>
+        <span class="hb-right">红青组合算 1 个整体</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="menu" id="menu">
+    <div class="menu-shell">
+      <div class="menu-bar">
+        <button id="btnBackHome" class="menu-back" type="button">← 主菜单</button>
+        <div class="menu-mode" id="menuMode">1v1 · 同时上场</div>
+      </div>
+      <div class="menu-grid">
+        <section class="arena-pick">
+          <div class="pick-kicker">
+            <b>阵容准备</b>
+            <span>点角色池补充阵容 · 点卡片切换编辑的一方</span>
+            <div class="size-pick" id="sizePick"></div>
+            <div class="round-pick draft-pick" id="draftPick"></div>
+          </div>
+          <div class="pick-sides">
+            <div class="pick-side">
+              <div class="side-head">
+                <span class="side-tag a">红方</span>
+                <button class="dice" id="diceA" type="button" title="随机红方阵容">随机</button>
+              </div>
+              <div class="pick-card" id="cardA"></div>
+            </div>
+            <div class="pick-vs">vs</div>
+            <div class="pick-side">
+              <div class="side-head">
+                <span class="side-tag b">蓝方</span>
+                <button class="dice" id="diceB" type="button" title="随机蓝方阵容">随机</button>
+              </div>
+              <div class="pick-card" id="cardB"></div>
+            </div>
+          </div>
+          <div class="pick-foot">
+            <div class="pick-foot-info">
+              <div class="pick-summary" id="pickSummary"></div>
+              <div class="round-pick mode-pick" id="modePick"></div>
+              <div class="round-pick series-pick" id="seriesPick"></div>
+            </div>
+            <div class="pick-foot-act">
+              <div class="pick-odds">
+                <span>预测胜率</span>
+                <div class="odds-bar"><i class="oa" id="oddsBarA"></i><i class="ob" id="oddsBarB"></i></div>
+                <b class="ra" id="oddsA">50%</b><i>:</i><b class="rb" id="oddsB">50%</b>
+              </div>
+              <button id="btnRandom" type="button" class="ghost" title="双方阵容全部随机">随机双方</button>
+              <button class="primary" id="btnStart">开始对战</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="pool-panel">
+          <div class="pool-head">
+            <div class="pool-title">角色池</div>
+            <div class="pool-hint">点红/蓝卡片切换选择方，再点角色</div>
+          </div>
+          <div class="combo-pick" id="comboPick"></div>
+          <div class="pool" id="pool"></div>
+        </section>
+
+        <aside class="detail detail-a" id="detailA">
+          <div class="detail-title">红方 · 角色详情</div>
+          <div class="detail-body" id="detailBodyA"></div>
+        </aside>
+
+        <aside class="detail detail-b" id="detailB">
+          <div class="detail-title">蓝方 · 角色详情</div>
+          <div class="detail-body" id="detailBodyB"></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <div id="mobi"></div>
+  <div id="deskToast"></div>
+  <div id="deskNames" class="desk-names"></div>
+
+  <div class="result ghost" id="ghost">
+    <div class="result-card">
+      <div class="result-kicker">幽灵挑战</div>
+      <h2 id="ghostTitle">收到一局复现对局</h2>
+      <p id="ghostSub"></p>
+      <div class="result-grid" id="ghostStats"></div>
+      <div class="result-acts">
+        <button class="primary" id="ghostStart" type="button">开始观看</button>
+        <button id="ghostClose" type="button">返回主菜单</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <div class="foot">
+    <div class="hint">Canvas 2D · 原生 JS · 零依赖 · 金色外环充满自动释放终结技</div>
+    <div class="btns" id="btns">
+      <button id="btnRestart">重开</button>
+      <button id="btnPause">暂停</button>
+      <button id="btnSpeed">速度 ×1</button>
+      <button id="btnSound">音效 开</button>
+      <button id="btnMenu">主菜单</button>
+    </div>
+  </div>
+</div>
+
+    <script src="js/00-base.js?v=20261127a"></script>
+    <script src="js/01-dmg.js?v=20261127a"></script>
+    <script src="js/05-wallet.js?v=20261126a"></script>
+    <script src="js/items/red.js?v=20261127a"></script>
+    <script src="js/items/lapis.js?v=20261127a"></script>
+    <script src="js/items/spear.js?v=20261127a"></script>
+    <script src="js/items/bow.js?v=20261126a"></script>
+    <script src="js/items/ice.js?v=20261126a"></script>
+    <script src="js/items/dog.js?v=20261126a"></script>
+    <script src="js/items/grass.js?v=20261126a"></script>
+    <script src="js/items/anvil.js?v=20261126a"></script>
+    <script src="js/items/milk.js?v=20261126a"></script>
+    <script src="js/items/bucket.js?v=20261126a"></script>
+    <script src="js/items/gaga.js?v=20261126a"></script>
+    <script src="js/items/boss/shared.js?v=20261126a"></script>
+    <script src="js/items/boss/duo.js?v=20261126a"></script>
+    <script src="js/items/boss/storm.js?v=20261126a"></script>
+    <script src="js/items/pool.js?v=20261126a"></script>
+    <script src="js/10-core.js?v=20261127a"></script>
+    <script src="js/25-field.js?v=20261126a"></script>
+    <script src="js/20-menu.js?v=20261126a"></script>
+    <script src="js/30-sim.js?v=20261127a"></script>
+    <script src="js/47-pfx-data.js?v=20261201a"></script>
+    <script src="js/48-pfx.js?v=20261201a"></script>
+    <script src="js/40-render.js?v=20261201a"></script>
+    <script src="js/45-icons.js?v=20261126a"></script>
+    <script src="js/50-ui.js?v=20261126a"></script>
+    <script src="js/60-tournament.js?v=20261126a"></script>
+    <script src="js/70-tour-odds.js?v=20261126a"></script>
+    <script src="js/80-mobi.js?v=20261126a"></script>
+    <script src="js/85-adventure.js?v=20261126a"></script>
+</body>
+</html>
+
+

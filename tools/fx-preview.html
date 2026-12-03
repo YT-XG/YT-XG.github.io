@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>pixelfx 特效预览 · MC 方块对决</title>
+<style>
+  :root { --bg:#0c0f14; --panel:#151b23; --line:#232c38; --txt:#dfe7f2; --dim:#8fa0b6; --acc:#5fd0ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.5 "PingFang SC","Microsoft YaHei",sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:rgba(12,15,20,.94); border-bottom:1px solid var(--line); padding:12px 18px; backdrop-filter:blur(6px); }
+  h1 { margin:0 0 4px; font-size:18px; }
+  .hint { color:var(--dim); font-size:12px; }
+  .hint code { color:var(--acc); }
+  main { padding:16px 18px 40px; display:grid; gap:14px; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .card canvas { display:block; width:100%; height:220px; image-rendering:pixelated; background:
+    repeating-conic-gradient(#1a212b 0 25%, #141a22 0 50%) 0 0/16px 16px; cursor:pointer; }
+  .meta { display:flex; align-items:baseline; gap:8px; padding:8px 10px 4px; }
+  .meta b { font-size:13px; }
+  .meta span { color:var(--dim); font-size:12px; }
+  .opts { display:flex; flex-wrap:wrap; gap:6px; padding:0 10px 10px; }
+  .opts button { background:#1d2530; color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:3px 8px; font-size:12px; cursor:pointer; }
+  .opts button:hover { border-color:var(--acc); color:var(--acc); }
+</style>
+</head>
+<body>
+<header>
+  <h1>pixelfx 特效预览</h1>
+  <div class="hint">素材来自 <code>assets/fx/</code>，索引 <code>js/47-pfx-data.js</code>，播放器 <code>js/48-pfx.js</code>。
+    点画面重播，下面的按钮试不同缩放 / 镜像。补效果：<code>node tools/fx-pack.mjs &lt;分类|特效 id&gt;</code></div>
+</header>
+<main id="grid"></main>
+<script src="../js/47-pfx-data.js"></script>
+<script src="../js/48-pfx.js"></script>
+<script>
+/* 预览页：每张卡一个独立 canvas，共用 PFX 的实例池。
+   PFX.draw 读全局 ctx，这里逐张切换再画，等价于游戏里 render() 的两次 pfxDraw。 */
+var grid = document.getElementById('grid');
+var cards = [], rafLast = 0, loopAt = {};
+
+PFX.base = '../';   // 索引里的 img 是相对站点根的路径，预览页在 tools/ 下，得回退一级
+
+PFX.list().forEach(function (name) {
+  var d = PFX.data[name];
+  var card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = '<canvas></canvas>' +
+    '<div class="meta"><b>' + name + '</b><span>' + d.n + ' 帧 · ' + d.fps + 'fps · ' + d.fw + '×' + d.fh +
+    (d.loop ? ' · 循环' : '') + '</span></div>' +
+    '<div class="opts"></div>';
+  var cv = card.querySelector('canvas'), opts = card.querySelector('.opts');
+  cv.width = 320; cv.height = 220;
+
+  var state = { x: 160, y: 170, scale: 1, flip: false };
+  [['1×', 1], ['0.7×', 0.7], ['1.5×', 1.5]].forEach(function (p) {
+    var b = document.createElement('button');
+    b.textContent = p[0];
+    b.onclick = function () { state.scale = p[1]; replay(); };
+    opts.appendChild(b);
+  });
+  var fb = document.createElement('button');
+  fb.textContent = '镜像';
+  fb.onclick = function () { state.flip = !state.flip; replay(); };
+  opts.appendChild(fb);
+
+  function replay() {
+    card.inst = PFX.send(name, state.x, state.y, { scale: state.scale, flip: state.flip, group: name });
+  }
+  card.replay = replay;
+  cv.onclick = replay;
+  cards.push({ cv: cv, name: name, state: state, card: card });
+  grid.appendChild(card);
+  replay();
+});
+
+/* 播完自动重播：一次性的特效播完看不见，预览要一直有东西看 */
+function ensureLoop() {
+  for (var i = 0; i < cards.length; i++) {
+    var c = cards[i];
+    if (!c.card.inst || PFX.live.indexOf(c.card.inst) < 0) c.card.replay();
+  }
+}
+
+function tick(now) {
+  requestAnimationFrame(tick);
+  var dt = rafLast ? Math.min(0.05, (now - rafLast) / 1000) : 0.016;
+  rafLast = now;
+  PFX.update(dt);
+  ensureLoop();
+  for (var i = 0; i < cards.length; i++) {
+    var c = cards[i], g = c.cv.getContext('2d');
+    g.clearRect(0, 0, c.cv.width, c.cv.height);
+    window.ctx = g;                       // PFX.draw 用的全局 ctx
+    g.save();
+    g.strokeStyle = 'rgba(255,255,255,.18)';   // 地面参考线，方便看锚点
+    g.beginPath(); g.moveTo(0, c.state.y); g.lineTo(c.cv.width, c.state.y); g.stroke();
+    g.restore();
+    PFX.draw('back', c.name);
+    PFX.draw('front', c.name);
+  }
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

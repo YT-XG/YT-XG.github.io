@@ -26,6 +26,7 @@ TYPES.bossred = {
   key: 'bossred', name: 'BOSS 红石', role: 'BOSS / 环形轰炸',
   boss: true, bossImmune: true, bossLock: true, calibrated: true,
   r: 34, maxHp: 4550, baseSpeed: 210, atk: 100, def: 80,
+  elem: 'fire',       // 火属性：环形炸弹 / 爆裂投掷 / 灼烧
   impact: true,
   body: '#c8342b', light: '#ff7a6a', dark: '#6d140e', glow: '#ff5a44',
   basic: { cd: 3.0, count: 6, radius: 74, bombR: 100, fuse: 1.0, dmg: 80 },
@@ -93,6 +94,7 @@ TYPES.bosslapis = {
   key: 'bosslapis', name: 'BOSS 青金石', role: 'BOSS / 冲撞附魔',
   boss: true, bossImmune: true, bossLock: true, calibrated: true,
   r: 34, maxHp: 4550, baseSpeed: 200, atk: 100, def: 90,
+  elem: 'water',      // 水属性：冲撞 / 点石成金
   impact: true,
   body: '#2d5bd6', light: '#7ba2ff', dark: '#152a6b', glow: '#4a7bf0',
   basic: { cd: 3.0, range: 760, minRange: 90, dashTime: 0.32, dashSpeed: 640, pct: 1.3 },
@@ -156,6 +158,7 @@ TYPES.bosscore = {
   boss: true, bossImmune: true, calibrated: true,
   rageCasts: true,
   r: 46, maxHp: 5000, baseSpeed: 240, atk: 100, def: 120,
+  elem: 'water',      // 水属性：合体形态，沿承青金石
   impact: true,
   body: '#7a3fbf', light: '#c79bff', dark: '#3a1668', glow: '#b478ff',
   basic: { cd: 0.5, fuse: 3.0, radius: 105, dmg: 40,

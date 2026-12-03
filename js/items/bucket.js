@@ -188,7 +188,7 @@ function bucketSurfSlam(u) {
 
 TYPES.bucket = {
   key: 'bucket', name: '水桶', role: '区域控制 / 蒸发爆发',
-  r: 28, maxHp: 1800, baseSpeed: 200, atk: 100, def: 105,
+  r: 28, maxHp: 1800, baseSpeed: 200, atk: 210, def: 105,
   energyMax: 100, energyRegen: 0.5,
   /* 数值已按 2000 HP 口径校准：伤害不再乘 dmgScale */
   calibrated: true,

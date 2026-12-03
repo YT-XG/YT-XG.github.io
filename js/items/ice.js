@@ -17,7 +17,7 @@ var ICE_COLD = { pctPerLayer: 0.15, maxStacks: 6, interval: 1.0, slowMul: 0.7, s
 
 TYPES.ice = {
   key: 'ice', name: '冰块', role: '控制 / 持续伤害',
-  r: 26, maxHp: 2000, baseSpeed: 240, atk: 100, def: 135,
+  r: 26, maxHp: 2000, baseSpeed: 240, atk: 200, def: 120,
   energyMax: 100, energyRegen: 4.0,
   /* 数值已按 2000 HP 口径校准：伤害不再乘 dmgScale */
   calibrated: true,
@@ -45,6 +45,8 @@ TYPES.ice = {
     dropIceTrap(u, u.x, u.y);
     ring(u.x, u.y, u.r, TYPES.ice.trap.r, 0.45, '#bfeeff');
     burst(u.x, u.y, 16, '#c8f6ff', 240);
+    /* pixelfx 冰霜新星：冰晶从脚下升起再融回地面，半径对齐陷阱半径（reach 104 → scale 1.5） */
+    pfx('ice/frost-nova', u.x, u.y + u.r * 0.8, { scale: 1.45, layer: 'back', alpha: 0.9 });
     floater(u.x, u.y - u.r - 18, '冰面陷阱', '#9beeff', 13);
   },
   // 终结技：先结算寒冷（此时还没有脆弱加成），再给全场敌人挂脆弱

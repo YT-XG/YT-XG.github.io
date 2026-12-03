@@ -70,6 +70,7 @@ vm.createContext(sandbox);
 function load(rel) { vm.runInContext(fs.readFileSync(path.join(JS, rel), 'utf8'), sandbox, { filename: rel }); }
 
 load('00-base.js');
+load('01-dmg.js');
 fs.readdirSync(path.join(JS, 'items'))
   .filter(f => /\.js$/.test(f) && f !== 'pool.js')
   .sort()

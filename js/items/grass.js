@@ -2,41 +2,41 @@
    ------------------------------------------------------------
    2026-11-22 重做：2500 HP / 100 攻击 / 100 防御，终结技由能量条驱动。
    三个技能槽：
-     · 普攻（3s）   320 范围内最近敌人「捆绑」：造成施放者生命上限 8% 的伤害，
+     · 普攻（3s）   320 范围内最近敌人「捆绑」：造成施放者攻击力 100% 的伤害，
                     并叠 1 层中毒，命中回能 5
      · 技能（8s / 释放回能 20） 在身边生成一圈光芒，持续 4 秒：
-                    每秒为 200px 内友军（不含自己）回复 2% 生命上限，并给范围内敌人叠 1 层中毒
+                    每秒为 200px 内友军（含自己）回复 2% 生命上限，给范围内敌人
+                    叠 1 层中毒并使其防御降低 30%
      · 终结技       先为我方全体回复 5% 生命上限，再让自身生命上限永久 +250
                     （= 基础生命 2500 的 10%，可无限叠加）
    ------------------------------------------------------------
-   中毒是层数制 DoT：每层每秒造成「施放者生命上限 0.5%」的伤害，
+   中毒是层数制 DoT：每层每秒造成「施放者攻击力 8%」的伤害，
    每秒结算一次并消耗 1 层（与红石灼烧 / 长矛破伤风同一节奏）。
-   与所有 hurt() 伤害一样，中毒会先被目标防御减伤，再吃虚弱 / 脆弱 / BOSS 百分比承伤倍率。
-   捆绑与中毒都按最大生命计算，统一标记 pct：不乘食物攻击，也走 BOSS 百分比承伤口径。
-   捆绑只做伤害 + 中毒，不附带定身——用户需求里没有给控制时长。
+   与所有 hurt() 伤害一样，中毒会先被目标防御减伤，再吃虚弱 / 脆弱。
+   捆绑与中毒都走攻击力模板；捆绑只做伤害 + 中毒，不附带定身。
    技能不冲刺、不转向（noTurn）；普通撞击伤害为 0。 */
 'use strict';
 
-var GRASS_BASIC = { cd: 3.0, range: 320, dmgPct: 0.08, poison: 1, energy: 5 };
+var GRASS_BASIC = { cd: 3.0, range: 320, dmgPct: 1.00, poison: 1, energy: 5 };
 var GRASS_SKILL = {
   cd: 8.0, energyGain: 20, dur: 4.0,
-  radius: 200, healPct: 0.02, poisonPerSec: 1
+  radius: 200, healPct: 0.02, poisonPerSec: 1, defReducePct: 0.30
 };
 var GRASS_ULT = { healPct: 0.05, hpGainPct: 0.10 };
-/* 中毒：每层每秒按施放者生命上限的 0.5% 结算，结算后消耗 1 层；最多叠 6 层 */
-var GRASS_POISON = { pctPerStack: 0.005, interval: 1.0, maxStacks: 6 };
+/* 中毒：每层每秒按施放者攻击力的 8% 结算，结算后消耗 1 层；最多叠 6 层 */
+var GRASS_POISON = { pctPerStack: 0.08, interval: 1.0, maxStacks: 6 };
 
-/* 叠中毒层数：记录施放者生命上限快照（与红石灼烧记录 burnAtk 同理），
-   草的终结技提高上限后，新叠的层数会同步变强；旧层数保留叠层时的数值。 */
+/* 叠中毒层数：记录施放者攻击力快照（与长矛破伤风 / 红石灼烧同理），
+   新叠的层数会同步当前攻击力；旧层数保留叠层时的数值。 */
 function grassApplyPoison(v, src, n) {
   if (!v || !v.alive || !src || !(n > 0)) return;
   v.poisonStacks = Math.min((v.poisonStacks || 0) + n, GRASS_POISON.maxStacks);
-  v.poisonMhp = src.maxHp || 0;
+  v.poisonAtk = src.atk || 0;
   v.poisonSrc = src;
   if (!(v.poisonAcc > 0)) v.poisonAcc = GRASS_POISON.interval;
 }
 
-/* 每秒结算：当前层数 × 0.5% 施放者生命上限，然后消耗 1 层 */
+/* 每秒结算：当前层数 × 每层攻击力比例，然后消耗 1 层 */
 function updatePoisons(dt) {
   for (var i = 0; i < units.length; i++) {
     var u = units[i];
@@ -44,14 +44,14 @@ function updatePoisons(dt) {
     u.poisonAcc -= dt;
     while (u.poisonAcc <= 0 && u.alive && u.poisonStacks > 0) {
       u.poisonAcc += GRASS_POISON.interval;
-      hurt(u, u.poisonStacks * GRASS_POISON.pctPerStack * (u.poisonMhp || 0),
-        u.poisonSrc, { pct: 1, dot: 1, periodic: 1 });
+      hurt(u, u.poisonStacks * GRASS_POISON.pctPerStack * (u.poisonAtk || 0),
+        u.poisonSrc, { dot: 1, periodic: 1 });
       u.poisonStacks -= 1;
     }
     if (u.poisonStacks <= 0) {
       u.poisonStacks = 0;
       u.poisonSrc = null;
-      u.poisonMhp = 0;
+      u.poisonAtk = 0;
       u.poisonAcc = GRASS_POISON.interval;
     }
   }
@@ -64,7 +64,7 @@ function grassAuraPulse(u) {
 
   for (i = 0; i < units.length; i++) {
     var v = units[i];
-    if (!v.alive || v.team !== u.team || v === u) continue;   // 只治疗队友，不治疗自己
+    if (!v.alive || v.team !== u.team) continue;
     if (Math.hypot(v.x - u.x, v.y - u.y) > S.radius + v.r) continue;
     var heal = v.maxHp * S.healPct;
     if (v.hp >= v.maxHp) continue;
@@ -76,6 +76,7 @@ function grassAuraPulse(u) {
     if (!e.alive || e.team === u.team) continue;
     if (Math.hypot(e.x - u.x, e.y - u.y) > S.radius + e.r) continue;
     grassApplyPoison(e, u, S.poisonPerSec);
+    e.defReducePct = S.defReducePct;   // 光环内敌人防御降低 30%
     poisoned++;
   }
 
@@ -84,13 +85,13 @@ function grassAuraPulse(u) {
   if (poisoned) burst(u.x, u.y, 5, '#c8f5b0', 150);
 }
 
-/* 捆绑：射程内最近敌人吃「施放者生命上限 8%」并叠 1 层中毒 */
+/* 捆绑：射程内最近敌人吃「80% 攻击力」并叠 1 层中毒 */
 function grassBind(u) {
   var e = nearestEnemy(u);
   if (!e) return false;
   if (Math.hypot(e.x - u.x, e.y - u.y) > GRASS_BASIC.range + e.r) return false;
 
-  hurt(e, u.maxHp * GRASS_BASIC.dmgPct, u, { basic: 1, pct: 1 });
+  hurt(e, u.atk * GRASS_BASIC.dmgPct, u, { basic: 1 });
   grassApplyPoison(e, u, GRASS_BASIC.poison);
 
   vines.push({ x1: u.x, y1: u.y, x2: e.x, y2: e.y, life: 0.45, max: 0.45, hit: true });
@@ -102,7 +103,7 @@ function grassBind(u) {
 
 TYPES.grass = {
   key: 'grass', name: '草', role: '治疗 / 中毒',
-  r: 25, maxHp: 2500, baseSpeed: 200, atk: 100, def: 100,
+  r: 25, maxHp: 2500, baseSpeed: 200, atk: 200, def: 100,
   energyMax: 100, energyRegen: 2.0,
   /* 数值已按 2500 HP 口径校准：伤害不再乘 dmgScale */
   calibrated: true,
@@ -113,8 +114,8 @@ TYPES.grass = {
   skill: {
     name: '生辉', cd: GRASS_SKILL.cd, noTurn: true, dashTime: 0, dashSpeed: 0, dmgMult: 1,
     radius: GRASS_SKILL.radius,
-    text: '在身边生成一圈光芒（半径 200），持续 4 秒：每秒为范围内友军（不含自己）回复 2% 生命上限，' +
-      '并给范围内敌人叠加 1 层中毒；冷却 8 秒，释放回能 20'
+    text: '在身边生成一圈光芒（半径 200），持续 4 秒：每秒为范围内友军（含自己）回复 2% 生命上限，' +
+      '给范围内敌人叠加 1 层中毒并使其防御降低 30%；冷却 8 秒，释放回能 20'
   },
   ultimate: {
     name: '万物生长',
@@ -142,6 +143,11 @@ TYPES.grass = {
   },
 
   onTick: function (u, dt) {
+    // 0) 先清空上一帧光环施加的降防（离开光环范围的敌人不再保留）
+    for (var ri = 0; ri < units.length; ri++) {
+      if (units[ri].alive) units[ri].defReducePct = 0;
+    }
+
     // 1) 光环：持续 4 秒，每秒脉冲一次（最后一帧也结算，保证正好 4 次）
     if (u.st.auraT > 0) {
       u.st.auraT = Math.max(0, u.st.auraT - dt);

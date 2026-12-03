@@ -32,6 +32,16 @@ function burst(x, y, n, color, speed) {
   }
   trimFx(particles, FX_PARTICLE_MAX);
 }
+/* pixelfx 精灵特效（素材 assets/fx，播放器 js/48-pfx.js）：和 burst / ring 同级的表现原语。
+   纯画面层，不写模拟状态；没装素材或图片没加载好时静默跳过。 */
+function pfx(name, x, y, opt) {
+  /* 赔率后台模拟（70-tour-odds）跑的是几千局无渲染对局，特效一个都看不见，
+     这里直接不排队，别给它添无用的图片请求与实例 */
+  if (typeof oddsRunning !== 'undefined' && oddsRunning) return null;
+  if (typeof PFX !== 'undefined' && PFX) return PFX.send(name, x, y, opt);
+  return null;
+}
+
 function ring(x, y, r0, r1, life, color) {
   rings.push({ x: x, y: y, r0: r0, r1: r1, life: life, max: life, color: color });
   trimFx(rings, FX_RING_MAX);
@@ -68,12 +78,13 @@ function gainEnergy(u, amt) {
      opt = { ult: 1 }    终结技伤害
      opt = { dot: 1 }    持续伤害
      分类标记回答“伤害从哪来”；同一段伤害可同时是技能 + dot。
-   · opt = { pct: 1 }  —— 按最大生命计算的百分比伤害，不乘全局倍率 / 食物攻击
+   · opt = { pct: 1 }  —— ② 直伤·生命模型（按生命上限计算），不乘食物攻击
+   · opt = { elem }    —— 覆盖本次伤害的属性（physical / fire / water），缺省取出手方
    · opt = { periodic: 1 } —— 周期跳伤（冰面 / 中毒 / 浸水 / 狗奶引导）：
                         不播音效、不爆粒子、不逐跳飘字，改为每满 1 秒汇总一条小飘字
    · opt = { multi: 1 } —— 多段激光（大狗终结技）：每段单独飘字、不合并、不播命中音效
-   · 其余（撞击 / 箭矢 / 落点 / 炸弹 / 终结技 / 种子被撞）都走绝对值口径，
-     统一乘 BALANCE.dmgScale —— 保证「生命上限整体上调」时所有固定伤害同步放大 */
+   · 所有来源（撞击 / 箭矢 / 落点 / 炸弹 / 终结技 / 种子被撞）最终都在这里结算：
+     出手方增伤层 × 易伤 × 抗性 × 防御减伤（公式见 js/01-dmg.js） */
 function hurt(u, amount, src, opt) {
   var pct = !!(opt && opt.pct);
   var dot = !!(opt && opt.dot);
@@ -84,12 +95,13 @@ function hurt(u, amount, src, opt) {
   }
   /* multi：多段激光的每一段都单独飘字（不合并、不播命中音效），用于大狗终结技 */
   var multi = !!(opt && opt.multi);
-  /* 新数值体系（红青组合）标记 calibrated：伤害已按 2000 HP 口径校准，
-     不再乘 dmgScale；旧角色没有这个标记，行为完全不变。
-     opt.cal：自伤 / 反噬这类没有施放者的伤害，也能声明「已校准」。 */
-  var cal = !!(src && TYPES[src.key] && TYPES[src.key].calibrated) || !!(opt && opt.cal);
   /* 秘境装备：只修改本次伤害，不改角色基础常量；非闯关时函数直接返回原值。 */
   if (typeof adventureDamageBefore === 'function') amount = adventureDamageBefore(u, amount, src, opt);
+  /* ── 公式·出手方增伤层（js/01-dmg.js）────────────────────
+     ①/② 直伤：(1+技能增伤+属性增伤)  ③ 撞击：(1+撞击增伤)
+     ④ DOT：(1+属性增伤)×(1+DOT增伤) */
+  var elem = DMG.elemOf(src, opt);
+  amount *= DMG.offense(src, opt, elem);
   /* 虚弱（终末震荡）：出手方 10 秒内普攻 / 技能 / 终结技伤害 -20% */
   if (src && src.weakT > 0) amount *= (src.weakMul || 0.8);
   /* 场地食物：攻击增益只放大非百分比伤害（与 1v1 solo.dmgMul 同口径） */
@@ -98,8 +110,10 @@ function hurt(u, amount, src, opt) {
   if (u.field && u.field.takenT > 0) amount *= u.field.takenMul;
   /* 恶劣环境（血月）：全场承伤倍率 */
   if (u.field && u.field.envTakenMul) amount *= u.field.envTakenMul;
-  /* 脆弱（冰块终结技）：受到的所有类型伤害 +20%，只刷新时间、不叠乘 */
-  if (u.vulnT > 0) amount *= (u.vulnMul || 1.2);
+  /* ── 公式·受击方减伤层（js/01-dmg.js）────────────────────
+     易伤 → 抗性 → 防御，三段与公式顺序一致 */
+  /* 易伤：冰块终结技的 vulnT/vulnMul、单位常驻 vuln、opt.vuln 三者相加 */
+  amount *= DMG.vulnerability(u, opt);
   /* 青金石狂暴天赋：受到的普通攻击伤害按 rage.basicTakenMul 缩放（0.4 = -60%） */
   if (opt && opt.basic && u.st && u.st.rage && u.st.rage.phase === 'rage') {
     var RT = TYPES[u.key];
@@ -113,15 +127,16 @@ function hurt(u, amount, src, opt) {
     if (opt.skill && DTR.skill) amount *= 1 - DTR.skill;
     if (opt.ult && DTR.ult) amount *= 1 - DTR.ult;
   }
-  /* 防御减伤：比值式 DEF/(DEF+defK)，边际递减、永远不为负。def=0 的旧角色跳过。 */
-  if (u.def > 0) amount *= BALANCE.defK / (BALANCE.defK + u.def);
+  /* 抗性：元素抗性 + 全属性抗性（默认 0） */
+  amount *= DMG.resistance(u, opt, elem);
+  /* 防御减伤：K/(D×(1−无视)×(1−降防)+K)，边际递减、永远不为负 */
+  amount *= DMG.defFactor(u, src, opt);
   // 1v1 单挑修正：按「出手方」缩放全部非百分比伤害（含箭矢 / 激光等固定伤害技能）
   // 百分比伤害（狗奶 / 缺氧 / 决杀）不缩放，避免二次放大
   if (!pct && src && soloMode()) amount *= (BALANCE.solo.dmgMul[src.key] || 1);
   if (pct && src && soloMode()) amount *= (BALANCE.solo.pctMul[src.key] || 1);
   /* BOSS 出手不做额外难度缩放：技能系数就是最终数值。
      仅保留挑战者侧与全局伤害口径，不再存在 BOSS 总出手倍率。 */
-  if (!pct && !cal) amount *= BALANCE.dmgScale;
   /* BOSS 硬壳：非百分比伤害再乘一层 dmgTakeMul。
      8 倍血量的 BOSS 如果按常规 DPS 结算，5 个玩家 35 秒就能把它打到合体；
      这一层把 TTK 拉长到 1 分钟左右（百分比伤害不受影响）。 */
@@ -227,6 +242,10 @@ function hurt(u, amount, src, opt) {
       u.flash = 1;
       floater(u.x + rand(-9, 9), u.y - u.r - 72, '-' + Math.round(actualHpLoss), '#ffd166', 22, { pop: 1 });
       burst(u.x, u.y, 7, '#ffb199', 170);
+      /* 重击（一次掉掉 12% 生命以上）才叠 pixelfx 命中火花，
+         否则普攻每一下都挂特效，6v6 会被糊满 */
+      if (actualHpLoss >= u.maxHp * 0.12)
+        pfx('impacts/blunt-hit', u.x, u.y - u.r * 0.2, { scale: 0.55, alpha: 0.9 });
     }
   }
 
@@ -302,6 +321,8 @@ function startRage(u) {
 
 function onUnitDeath(u) {
   if (typeof sfxPlay === 'function') sfxPlay('death');
+  // 阵亡爆点：pixelfx 的小爆炸压在倒下瞬间，锚点放在脚下（纯画面层）
+  pfx('explosions/small-explosion', u.x, u.y + u.r * 0.6, { scale: 0.45, alpha: 0.85 });
   // 大狗：死亡立刻收回终结技激光，否则 onTick 不再跑、ultLaserT 永远 > 0，光束会一直挂在场上
   if (u.st && u.st.ultLaserT > 0) u.st.ultLaserT = 0;   // 死亡立刻收回
 
@@ -1039,8 +1060,9 @@ function updateDrowns(dt) {
 // 种子受伤：统一入口。种子不参与 dealt 排行以外的单位结算，但伤害仍计入攻击方 dealt
 // opt 口径与 hurt() 一致：{pct:1} 百分比不缩放；{periodic:1} 合并跳伤不飘字
 function hurtSeed(s, amount, src, opt) {
-  var cal = !!(src && TYPES[src.key] && TYPES[src.key].calibrated);
-  if (!(opt && opt.pct) && !cal) amount *= BALANCE.dmgScale;
+  // 种子没有防御 / 抗性：只走出手方增伤层（技能增伤 / 属性增伤 / DOT 增伤）
+  var elem = DMG.elemOf(src, opt);
+  amount *= DMG.offense(src, opt, elem);
   if (!s || s.hp <= 0 || amount <= 0) return;
   if (!(opt && (opt.basic || opt.skill || opt.ult || opt.dot)) && !damageTagWarned) {
     damageTagWarned = true;
@@ -2217,6 +2239,8 @@ function fx(dt) {
   }
   shake *= Math.exp(-7 * dt);
   if (shake < 0.05) shake = 0;
+  // pixelfx 精灵特效：寿命与淡出（纯画面层，暂停 / 击杀演出时跟随 fx(dt) 一起变速）
+  if (typeof PFX !== 'undefined' && PFX) PFX.update(dt);
 }
 
 

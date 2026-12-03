@@ -72,14 +72,22 @@ function sense(u) {
   };
 }
 
-// 派生伤害：由撞击速度 + 攻击方数值实时算出，公式常量全部来自 BALANCE
+// 派生伤害：由撞击参数 + 攻击方数值实时算出，公式见 js/01-dmg.js
 // ⚠️ 撞击在这里是「技能」而不是通用出伤：只有声明了 impact 的物品才会因碰撞掉血
 function dmgOf(attacker, impact, victim) {
   var AT = TYPES[attacker.key];
   if (!AT.impact) return 0;
-  var base = BALANCE.dmgBase + Math.min(impact, BALANCE.impactCap) * BALANCE.dmgPerImpact;
-  var dmg = base * attacker.atk * (attacker.dmgMult || 1);
-  if (AT.onAttack) dmg = AT.onAttack(attacker, dmg);
+  /* 技能化撞击（突刺 / 突进 / 冲撞）：走 ① 直伤·攻击模型，
+     onAttack 给出本次的「攻击 × 倍率」；返回 0 = 这次碰撞不出伤。 */
+  var dmg;
+  if (AT.onAttack) {
+    dmg = AT.onAttack(attacker, impact);
+  } else {
+    /* 纯撞击：走 ③ 撞击模型，速度取面板速度（不含冲刺 / 狂暴倍率） */
+    dmg = DMG.baseImpact(DMG.speedStat(attacker.baseSpeed), AT.impactPct || 0);
+  }
+  if (!(dmg > 0)) return 0;
+  // 受击方的撞击承伤修正（大狗厚皮：受到的撞击伤害 ×0.85）
   var T = victim && TYPES[victim.key];
   if (T && T.onDamaged) dmg = T.onDamaged(victim, dmg);
   return dmg;
@@ -92,13 +100,15 @@ function isBasicHit(u) {
 }
 
 /* 撞击伤害分类：普攻冲刺 → basic；主动技能冲刺 → skill；终结技连撞 → ult。
-   没有显式标记的普通撞击按普攻处理，保证所有正伤害都带分类。 */
+   没有显式标记的普通撞击按普攻处理，保证所有正伤害都带分类。
+   同时带上出手方属性，供 hurt() 结算属性增伤 / 元素抗性。 */
 function attackDamageOpt(u, dmg) {
   if (!(dmg > 0)) return null;
-  if (isBasicHit(u)) return { basic: 1 };
-  if (u && u.st && u.st.attackKind === 'skill') return { skill: 1 };
-  if (u && u.st && u.st.attackKind === 'ult') return { ult: 1 };
-  return { basic: 1 };
+  var elem = (u && u.elem) || ELEM.PHYS;
+  if (isBasicHit(u)) return { basic: 1, elem: elem };
+  if (u && u.st && u.st.attackKind === 'skill') return { skill: 1, elem: elem };
+  if (u && u.st && u.st.attackKind === 'ult') return { ult: 1, elem: elem };
+  return { basic: 1, elem: elem };
 }
 
 /* ============================================================
@@ -408,6 +418,21 @@ function addUnit(key, x, y, team) {
     key: key, name: d.name, team: team,
     r: d.r, maxHp: maxHp, hp: maxHp,
     baseSpeed: d.baseSpeed, atk: d.atk, dmgMult: 1,
+    /* 伤害公式字段（js/01-dmg.js）
+       · elem      —— 自身属性：physical / fire / water
+       · 出手方增伤 —— skillBonus 技能增伤 / attrBonus 属性增伤（按元素）
+                       impactBonus 撞击增伤 / dotBonus DOT 增伤
+       · 破防      —— ignoreDef 无视敌方防御% / defReducePct 敌方防御降低%
+       · 受击方    —— resist 抗性（按元素） / vuln 常驻易伤 */
+    elem: d.elem || ELEM.PHYS,
+    skillBonus: d.skillBonus || 0,
+    attrBonus: d.attrBonus || {},
+    impactBonus: d.impactBonus || 0,
+    dotBonus: d.dotBonus || 0,
+    ignoreDef: d.ignoreDef || 0,
+    defReducePct: d.defReducePct || 0,
+    resist: d.resist || {},
+    vuln: d.vuln || 0,
     // 新数值体系：防御参与减伤；energyMax>0 的单位用能量条驱动终结技
     def: d.def || 0, energyMax: d.energyMax || 0, energy: 0,
     // 虚弱：受到终末震荡后，普攻 / 技能 / 终结技伤害按 weakMul 结算
@@ -435,7 +460,7 @@ function addUnit(key, x, y, team) {
     drownStacks: 0, drownAcc: 1.0, drownSrc: null, drownAtk: 0, drownInAcc: 0, drownOutAcc: 0,
     bindT: 0,
     // 中毒：层数 / 每秒结算累加器 / 施放者与生命上限快照（草）
-    poisonStacks: 0, poisonAcc: 1.0, poisonSrc: null, poisonMhp: 0,
+    poisonStacks: 0, poisonAcc: 1.0, poisonSrc: null, poisonAtk: 0,
     dotAmt: 0, dotT: 0,         // DoT 汇总：这一秒累计的持续伤害 / 距离下次飘字的剩余时间
     revives: 0,   // 已经靠种子复活过几次（草最多 2 次）
     /* 场地环境状态（25-field.js）：
@@ -550,6 +575,7 @@ function reset() {
   if (typeof portraitSize !== 'undefined') portraitSize.cssW = 0;
 
   units = []; particles = []; rings = []; floaters = []; bombs = []; arrows = []; icePatches = [];
+  if (typeof PFX !== 'undefined' && PFX) PFX.clear();   // pixelfx 精灵特效跨局不残留
   ultBeams = [];
   waters = [];
   anvilMarks = [];

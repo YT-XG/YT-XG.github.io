@@ -73,7 +73,7 @@ var ANVIL_ULT = {
   zoneR: 190,          // 熔铁领域半径（170 → 190，给减速圈更多滞留空间）
   zoneLife: 5.0,       // 领域持续 5s
   zoneSlowMul: 0.55,   // 圈内敌人移速 ×0.55（BOSS 免疫减速）
-  zoneDotPct: 0.03,    // 每秒灼烧 3% 生命上限（多目标按 aoeScale 递减）
+  zoneDotAtkPct: 0.30, // 每秒灼烧 30% 攻击力（普通目标；BOSS 走 zoneBossPct 固定攻击伤害）
   zoneBossPct: 0.60    // BOSS 不吃百分比减免，领域改 60% 攻击力 / 秒固定伤害
 };
 
@@ -202,7 +202,7 @@ function anvilForgeTick(u, dt) {
         /* BOSS：百分比 ×0.2 后只剩 0.6%/s，太弱；改固定 60% 攻击力 / 秒 */
         hurt(w, u.atk * U.zoneBossPct * mul, u, { ult: 1, dot: 1, periodic: 1 });
       } else {
-        hurt(w, w.maxHp * U.zoneDotPct * mul, u, { ult: 1, dot: 1, pct: 1, periodic: 1 });
+        hurt(w, u.atk * U.zoneDotAtkPct * mul, u, { ult: 1, dot: 1, periodic: 1 });
       }
     }
   }
@@ -289,7 +289,7 @@ function anvilJudgment(u) {
 
 TYPES.anvil = {
   key: 'anvil', name: '铁砧', role: '延迟爆发 / 区域压制',
-  r: 30, maxHp: 2000, baseSpeed: 200, atk: 100, def: 150,
+  r: 30, maxHp: 2000, baseSpeed: 200, atk: 230, def: 120,
   energyMax: 100, energyRegen: 2.0,
   shieldMax: 210,   // 献祭护盾条分母（2000 × 30% × 35% = 210）
   /* 数值已按 2000 HP 口径校准：伤害不再乘 dmgScale */

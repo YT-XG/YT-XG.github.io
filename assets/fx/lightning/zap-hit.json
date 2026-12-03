@@ -1,0 +1,20 @@
+{
+ "pixelfx": {
+  "id": "lightning/zap-hit",
+  "name": "Zap hit",
+  "image": "zap-hit.png",
+  "fw": 127,
+  "fh": 104,
+  "cols": 5,
+  "rows": 5,
+  "n": 23,
+  "fps": 24,
+  "loop": false,
+  "px": 75,
+  "py": 52,
+  "duration": 0.9
+ },
+ "op": [
+  "png"
+ ]
+}

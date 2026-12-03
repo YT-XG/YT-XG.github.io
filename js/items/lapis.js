@@ -4,7 +4,7 @@
 'use strict';
 
 var LAPIS_BASIC = { cd: 3.0, dashTime: 0.28, dashSpeed: 560, pct: 1.4, energy: 5 };
-var LAPIS_ULT = { count: 6, dashTime: 0.24, dashSpeed: 600, pct: 1.3, interval: 0.14 };
+var LAPIS_ULT = { count: 6, dashTime: 0.24, dashSpeed: 600, pct: 1.5, interval: 0.14 };
 /* 附魔参数（2026-11-22 改版：4 项效果，只作用于红青两单位） */
 var LAPIS_ENCHANT = {
   basicPctLayer: 0.20,   // 1 号：随机红 / 青，普攻伤害 +20%/层，无上限
@@ -98,7 +98,9 @@ function lapisBasicMul(u) {
 
 TYPES.lapis = {
   key: 'lapis', name: '青金石块', role: '辅助 / 续航', bond: 'red',
-  r: 24, maxHp: 2000, baseSpeed: 200, atk: 100, def: 120,
+  r: 24, maxHp: 2000, baseSpeed: 200, atk: 200, def: 120,
+  /* 属性元素：水。冲撞 / 折光连撞 / 附魔增伤全部按水属性结算 */
+  elem: 'water',
   energyMax: 100,
   calibrated: true,   // 伤害已按 2000 HP 口径校准，不乘 dmgScale
   impact: true,
@@ -112,7 +114,7 @@ TYPES.lapis = {
   },
   ultimate: {
     name: '折光连撞',
-    text: '能量充满后连续冲撞 6 次，每次 130% 攻击力（按普攻伤害结算，吃普攻增伤附魔）'
+    text: '能量充满后连续冲撞 6 次，每次 130% 攻击力（水属性，按普攻伤害结算，吃普攻增伤附魔）'
   },
   passive: {
     name: '折光护盾',

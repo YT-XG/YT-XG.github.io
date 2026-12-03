@@ -175,7 +175,7 @@ function gagaUltRelease(u) {
 
 TYPES.gaga = {
   key: 'gaga', name: '咕咕嘎嘎', role: '吼叫 / 反震',
-  r: 26, maxHp: 2000, baseSpeed: 200, atk: 100, def: 150,
+  r: 26, maxHp: 2000, baseSpeed: 200, atk: 220, def: 120,
   /* 数值按 2000 HP 口径校准：伤害不再乘 dmgScale */
   calibrated: true,
   /* 撞击伤害只在旋转期间生效（onAttack 返回 200%），平时恒为 0 */

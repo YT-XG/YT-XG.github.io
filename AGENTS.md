@@ -56,6 +56,16 @@ node tools/simboss.js --boss storm --n 8 --all
 # 秘境试炼（真实 startBattle / 90 张牌库 / 自动升星 / 海克斯 / 双 BOSS）
 node tools/simadventure.js --n 4
 node tools/simadventure.js --selftest
+
+# 像素特效：从 tools/pixelfx 烤素材（自动重建 js/47-pfx-data.js）
+node tools/fx-pack.mjs ice/frost-nova --fps 24
+node tools/fx-pack.mjs --data-only
+
+# 伤害计算器：离线演算 / 一键写回倍率
+# 资源管理器双击「打开伤害计算器.cmd」最省事：拉起服务 + 自动开页面，关窗口即停服务
+Start-Process tools/伤害计算器.html      # 只演算，不能写盘
+node tools/calc-server.js --open        # 带写回：页面改完点「保存到代码」→ 直改 js/items 倍率
+node tools/calc-server.js --selftest    # 写回登记表自检（应输出 SELFTEST OK）
 ```
 
 不要启动常驻服务、不要安装依赖。
@@ -70,6 +80,7 @@ node tools/simadventure.js --selftest
 | 飞行物 | 独立数组 + 每帧 update / render；命中用 `segDist`，伤害走 `hurt()` |
 | 地面残留 | 独立数组 + 数量上限；减速只写 `slowT / slowMul`，不改 `ang` |
 | 羁绊 | 两个物品互相写 `bond`，`rage` 里配倍率 / 穿透 / 状态文案 |
+| 像素特效 | 素材用 `node tools/fx-pack.mjs <分类|id>` 从 `tools/pixelfx` 烤到 `assets/fx`（自动重建 `js/47-pfx-data.js`），调用只写 `pfx('ice/frost-nova', x, y, { scale, layer })`；运行时不得引入上游库 |
 | BOSS | `js/items/boss/<key>.js` + `BOSS_ROLES` + 总览 §3；共用附魔 / 锁血工具放 `shared.js` |
 | 模式 / Roguelite | `js/85-adventure.js`（`ADV_CONFIG` / `ADV_STARS` / `ADV_ENVS` / `ADV_HEXES` / `ADV_ITEMS` / `ADV_NODES` / `ADV_BOSS`）+ `css/adventure.css` + `index.html` + [秘境闯关](docs/模块业务逻辑/秘境闯关.md) |
 | 画布 / 时长 | 画布改 `index.html` + `ARENA_PAD_*` + `css/style.css` 比例；时长改 `ROUND_OPTIONS` |
@@ -82,6 +93,7 @@ node tools/simadventure.js --selftest
 | 运动 / 碰撞 / 出生点 | [运动与碰撞](docs/模块业务逻辑/运动与碰撞.md) |
 | 数值 / 技能 / 伤害 / 胜负 / 时长 | **[角色技能总览](docs/模块业务逻辑/角色技能总览.md)**（主）+ [技能与数值](docs/模块业务逻辑/技能与数值.md)（公式与实测） |
 | 绘制 / HUD / 交互 | [渲染与界面](docs/模块业务逻辑/渲染与界面.md) |
+| 像素特效 / `PFX` / `pfx()` / `assets/fx` | [像素特效](docs/模块业务逻辑/像素特效.md) |
 | 内部函数 | [接口列表](docs/接口列表.md) |
 | 秘境 / 卡牌 / 海克斯 / 装备合成 / 双试炼 | [秘境闯关](docs/模块业务逻辑/秘境闯关.md) |
 | 新文档 | 放 `docs/模块业务逻辑/`，并在 [docs/README.md](docs/README.md) 登记 |

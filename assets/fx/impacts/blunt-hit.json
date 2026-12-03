@@ -1,0 +1,20 @@
+{
+ "pixelfx": {
+  "id": "impacts/blunt-hit",
+  "name": "Blunt hit",
+  "image": "blunt-hit.png",
+  "fw": 91,
+  "fh": 81,
+  "cols": 5,
+  "rows": 5,
+  "n": 23,
+  "fps": 24,
+  "loop": false,
+  "px": 47,
+  "py": 66,
+  "duration": 0.9
+ },
+ "op": [
+  "png"
+ ]
+}

@@ -1,5 +1,6 @@
 /* 长矛：突刺 / 持续伤害，无羁绊
-   2026-11-22 重做：2000 HP / 100 攻击 / 120 防御，终结技由能量条驱动。
+   2026-11-27 伤害公式重构：攻击 220（基础区间 200~250）、防御 120、物理属性。
+   倍率沿用：普攻 160% / 分身 120% / 地裂 170%，破伤风每层每秒 10% 攻击力。
    三个技能槽：
      · 普攻（3s）   向最近敌人中距离突刺，命中 160% 攻击力并回能 15
      · 技能（7s）   分出 3 只长矛分身突刺，每只 120% 攻击力并附加 1 层破伤风
@@ -36,7 +37,9 @@ var SPEAR_TET = { pct: 0.10, interval: 1.0 };
 
 TYPES.spear = {
   key: 'spear', name: '长矛', role: '突刺 / 持续伤害',
-  r: 30, maxHp: 2000, baseSpeed: 216, atk: 100, def: 120,
+  r: 30, maxHp: 2000, baseSpeed: 216, atk: 220, def: 120,
+  /* 属性元素：物理。突刺 / 分身 / 地裂 / 破伤风全部按物理结算 */
+  elem: 'physical',
   energyMax: 100,
   /* 数值已按 2000 HP 口径校准：伤害不再乘 dmgScale */
   calibrated: true,
@@ -47,11 +50,11 @@ TYPES.spear = {
   skill: {
     name: '三分身突刺', cd: SPEAR_SKILL.cd,
     dashTime: 0, dashSpeed: 0, dmgMult: 1,
-    text: '每 7 秒分出 3 只长矛分身向敌人突刺，每只造成 120% 攻击力并附加 1 层破伤风'
+    text: '每 7 秒分出 3 只长矛分身向敌人突刺，每只造成 120% 攻击力（物理）并附加 1 层破伤风'
   },
   ultimate: {
     name: '地裂',
-    text: '能量充满后长矛变大，向随机一名敌人方向释放地裂：造成 170% 攻击力，' +
+    text: '能量充满后长矛变大，向随机一名敌人方向释放地裂：造成 170% 攻击力（物理伤害），' +
       '命中者获得 4 层破伤风、立刻结算一次全部持续伤害，并定身 2 秒'
   },
   passive: {
@@ -164,8 +167,8 @@ function settleDots(v, src) {
     v.burnAcc = RED_BURN.interval;
   }
   if ((v.poisonStacks || 0) > 0) {
-    var pd = v.poisonStacks * GRASS_POISON.pctPerStack * (v.poisonMhp || 0);
-    if (pd > 0) { hurt(v, pd, v.poisonSrc || src, { pct: 1, dot: 1 }); total += pd; }
+    var pd = v.poisonStacks * GRASS_POISON.pctPerStack * (v.poisonAtk || 0);
+    if (pd > 0) { hurt(v, pd, v.poisonSrc || src, { dot: 1 }); total += pd; }
     v.poisonAcc = GRASS_POISON.interval;
   }
   if (typeof bucketSettleDrown === 'function') {
