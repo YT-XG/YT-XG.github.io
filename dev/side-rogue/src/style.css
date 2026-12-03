@@ -3,7 +3,10 @@ html, body, #game, #ui { position: fixed; inset: 0; width: 100%; height: 100%; o
 body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospace; color: #e8ecf4; -webkit-user-select: none; user-select: none; }
 #game canvas { display: block; image-rendering: pixelated; }
 #ui { pointer-events: none; z-index: 10; }
-#ui .n-modal, #ui .n-button, #ui .slot, #ui .joy, #ui .tbtn, #ui .menu { pointer-events: auto; }
+/* 白名单：只有这些元素吃指针事件（.eqhint = 背包/商店/开箱，漏了会穿透到 canvas 点不动） */
+#ui .n-modal, #ui .n-button, #ui .slot, #ui .joy, #ui .tbtn, #ui .menu, #ui .eqhint { pointer-events: auto; }
+/* 面板打开时底部 HUD 已淡出，子元素也不能再吃点击 */
+#ui .ui.opened .hotbar, #ui .ui.opened .hotbar *, #ui .ui.opened .joy, #ui .ui.opened .tbtns, #ui .ui.opened .tbtns * { pointer-events: none; }
 .ui { position: absolute; inset: 0; }
 
 .menu { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(circle at 50% 40%, rgba(20,30,60,.85), rgba(6,8,16,.95)); }
@@ -42,9 +45,10 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
 .poisefill { height: 100%; background: linear-gradient(#ffe9a0, #d8a832); transition: width .15s; }
 .poisefill.broken { background: #ff8a8a; }
 
-.hotbar { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); }
+.hotbar { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 16px); }
 .hotrow { display: flex; gap: 4px; align-items: center; }
-.eqhint { margin-left: 8px; height: 46px; min-width: 54px; padding: 0 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: rgba(16,22,38,.85); border: 2px solid #ffd76a66; cursor: pointer; }
+.eqhint { margin-left: 8px; height: 46px; min-width: 54px; padding: 0 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: rgba(16,22,38,.85); border: 2px solid #ffd76a66; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.eqhint:active { transform: scale(.94); background: rgba(52,44,18,.95); border-color: #ffd76a; }
 .eqhint kbd { font-family: inherit; font-size: 13px; font-weight: 700; color: #ffd76a; border: 1px solid #ffd76a88; border-radius: 3px; padding: 0 5px; line-height: 15px; background: #2a2410; }
 .eqhint span { font-size: 9px; color: #9fb4d8; }
 .eqhint:hover { border-color: #ffd76a; background: rgba(40,34,16,.9); }
@@ -184,9 +188,9 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
 .toast { font-size: 13px; color: #d8e2f4; background: rgba(10,14,24,.75); padding: 3px 12px; border-left: 3px solid #4a6ae8; }
 .toast.big { font-size: 16px; color: #ffd76a; border-left-color: #ffd76a; }
 
-.joy { position: absolute; left: 24px; bottom: 80px; width: 110px; height: 110px; border-radius: 50%; background: rgba(30,40,66,.5); border: 2px solid #3a4a6a; touch-action: none; }
-.joyknob { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px; border-radius: 50%; background: rgba(120,150,220,.6); }
-.tbtns { position: absolute; right: 20px; bottom: 80px; display: flex; gap: 10px; align-items: flex-end; }
+.joy { position: absolute; left: 40px; bottom: 96px; width: 118px; height: 118px; border-radius: 50%; background: rgba(30,40,66,.5); border: 2px solid #3a4a6a; touch-action: none; }
+.joyknob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: rgba(120,150,220,.6); transition: transform .04s linear; }
+.tbtns { position: absolute; right: 34px; bottom: 92px; display: flex; gap: 14px; align-items: flex-end; }
 .tbtn { width: 62px; height: 62px; border-radius: 50%; background: rgba(30,40,66,.6); border: 2px solid #3a4a6a; display: flex; align-items: center; justify-content: center; font-size: 15px; touch-action: none; }
 .tbtn.use { width: 78px; height: 78px; background: rgba(80,60,30,.6); border-color: #ffd76a; }
 
@@ -289,15 +293,15 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
   .slot .ic { font-size: calc(var(--s) * .46); }
   .slot .key { font-size: 8px; }
   .slot .cnt { font-size: 8px; }
-  .eqhint { height: var(--s); min-width: calc(var(--s) + 6px); padding: 0 5px; margin-left: 5px; }
+  .eqhint { height: var(--s); min-width: calc(var(--s) + 8px); padding: 0 6px; margin-left: 5px; }
   .eqhint kbd { font-size: 11px; padding: 0 3px; }
-  .eqhint span { font-size: 8px; }
-  .joy { width: 92px; height: 92px; left: calc(20px + env(safe-area-inset-left)); bottom: calc(60px + env(safe-area-inset-bottom)); }
-  .joyknob { width: 38px; height: 38px; margin: -19px; }
-  .tbtns { right: calc(20px + env(safe-area-inset-right)); bottom: calc(58px + env(safe-area-inset-bottom)); gap: 8px; }
+  .eqhint span { font-size: 10px; line-height: 1.1; }
+  .joy { width: 104px; height: 104px; left: calc(34px + env(safe-area-inset-left)); bottom: calc(74px + env(safe-area-inset-bottom)); }
+  .joyknob { width: 42px; height: 42px; margin: -21px; }
+  .tbtns { right: calc(30px + env(safe-area-inset-right)); bottom: calc(70px + env(safe-area-inset-bottom)); gap: 12px; }
   .hud-tr .n-button { min-width: 34px; min-height: 30px; font-size: 15px; }
-  .tbtn { width: 54px; height: 54px; font-size: 13px; }
-  .tbtn.use { width: 66px; height: 66px; }
+  .tbtn { width: 58px; height: 58px; font-size: 13px; }
+  .tbtn.use { width: 72px; height: 72px; }
   .toasts { bottom: calc(64px + env(safe-area-inset-bottom)); }
   .toast { font-size: 11px; }
   .menu h1 { font-size: 28px; letter-spacing: 3px; }
@@ -309,9 +313,9 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
 @media (max-width: 560px) {
   .mm { width: 92px; height: 24px; }
   .hotbar { --s: clamp(26px, 7.4vw, 34px); }
-  .joy { width: 78px; height: 78px; }
-  .tbtn { width: 46px; height: 46px; font-size: 12px; }
-  .tbtn.use { width: 58px; height: 58px; }
+  .joy { width: 88px; height: 88px; left: calc(28px + env(safe-area-inset-left)); bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .tbtn { width: 50px; height: 50px; font-size: 12px; }
+  .tbtn.use { width: 62px; height: 62px; }
 }
 
 /* 背包弹窗：手机上整屏单列 + 底部快捷栏常驻 */

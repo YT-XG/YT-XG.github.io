@@ -50,12 +50,23 @@ async function toggleFS() {
     toast('这台设备不支持网页全屏：分享 → 添加到主屏幕后可全屏无手势', true)
   }
 }
-// 触控
+// 触控摇杆：以圆心为零点算偏移（按在左边就往左、按在右边就往右，不用先按下中心再拖）
 const joy = ref(null)
-let joyId = null, joyCx = 0
-function joyDown(e) { joyId = e.pointerId; joyCx = e.clientX; input.joyActive = true; e.target.setPointerCapture(joyId) }
-function joyMove(e) { if (e.pointerId !== joyId) return; input.joyX = Math.max(-1, Math.min(1, (e.clientX - joyCx) / 40)) }
-function joyUp(e) { if (e.pointerId !== joyId) return; joyId = null; input.joyActive = false; input.joyX = 0 }
+const joyKnob = ref(0)
+let joyId = null
+function joySet(e) {
+  const el = joy.value; if (!el) return
+  const r = el.getBoundingClientRect()
+  const R = (r.width / 2) || 1
+  const dx = e.clientX - (r.left + R)
+  const dead = R * .16
+  const v = Math.abs(dx) <= dead ? 0 : Math.max(-1, Math.min(1, (dx - Math.sign(dx) * dead) / (R - dead)))
+  input.joyX = v
+  joyKnob.value = Math.max(-1, Math.min(1, dx / R))
+}
+function joyDown(e) { joyId = e.pointerId; input.joyActive = true; try { e.currentTarget.setPointerCapture(joyId) } catch {} joySet(e) }
+function joyMove(e) { if (e.pointerId !== joyId) return; joySet(e) }
+function joyUp(e) { if (e.pointerId !== joyId) return; joyId = null; input.joyActive = false; input.joyX = 0; joyKnob.value = 0 }
 function useDown() { input.touchUse = true }
 function useUp() { input.touchUse = false }
 function jump() { input.touchJump = true }
@@ -83,6 +94,9 @@ onMounted(() => {
   const touch = matchMedia('(pointer:coarse)').matches
   store.isTouch = touch; input.isTouch = touch
   window.addEventListener('touchstart', () => { store.isTouch = true; input.isTouch = true }, { once: true })
+  // 摇杆兜底：手指滑出摇杆或在窗口外抬起时，别让角色一直跑
+  window.addEventListener('pointerup', joyUp)
+  window.addEventListener('pointercancel', joyUp)
   const orient = () => { store.portrait = window.innerHeight > window.innerWidth * 1.05; store.narrow = window.innerWidth < 620 }
   const fsSync = () => { store.fs = !!document.fullscreenElement }
   orient()
@@ -110,8 +124,14 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); clearInterval(hudTimer) })
         <NButton size="small" quaternary @click="newGame">放弃存档，重新开始</NButton>
       </template>
       <div class="help">
-        <span>A/D 移动 · 空格跳 · 鼠标左键使用/挖 · 右键放置</span>
-        <span>1-9 切换 · E 背包 · C 合成 · M 静音</span>
+        <template v-if="store.isTouch">
+          <span>左摇杆移动（按哪边往哪走）· 跳 / 使用 / 放 三个按钮 · 按住「使用」挖矿</span>
+          <span>点底部快捷栏切物品 · 底部「背包」开装备与合成 · 右上可全屏</span>
+        </template>
+        <template v-else>
+          <span>A/D 移动 · 空格跳 · 鼠标左键使用/挖 · 右键放置</span>
+          <span>1-9 切换 · E 背包 · C 合成 · M 静音</span>
+        </template>
       </div>
     </div>
 
@@ -153,9 +173,9 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); clearInterval(hudTimer) })
             <span class="key">{{ s.i + 1 }}</span>
             <span v-if="s.count > 0" class="cnt">{{ s.count }}</span>
           </div>
-          <div v-if="store.nearShop" class="eqhint shop" @click="store.shopOpen = true"><kbd v-if="!store.isTouch">F</kbd><span>商店</span></div>
-          <div v-else-if="store.nearChest" class="eqhint chest" @click="openChest"><kbd v-if="!store.isTouch">F</kbd><span>开箱</span></div>
-          <div class="eqhint" @click="store.invOpen = true"><kbd v-if="!store.isTouch">E</kbd><span>背包</span></div>
+          <div v-if="store.nearShop" class="eqhint shop" @pointerdown.stop.prevent="store.shopOpen = true"><kbd v-if="!store.isTouch">F</kbd><span>商店</span></div>
+          <div v-else-if="store.nearChest" class="eqhint chest" @pointerdown.stop.prevent="openChest"><kbd v-if="!store.isTouch">F</kbd><span>开箱</span></div>
+          <div class="eqhint" @pointerdown.stop.prevent="store.invOpen = true"><kbd v-if="!store.isTouch">E</kbd><span>背包</span></div>
         </div>
       </div>
       <div v-if="store.downT > 0" class="downmask">
@@ -167,7 +187,9 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); clearInterval(hudTimer) })
       </div>
       <!-- 触控 -->
       <template v-if="store.isTouch">
-        <div ref="joy" class="joy" @pointerdown="joyDown" @pointermove="joyMove" @pointerup="joyUp" @pointercancel="joyUp"><div class="joyknob"></div></div>
+        <div ref="joy" class="joy" @pointerdown="joyDown" @pointermove="joyMove" @pointerup="joyUp" @pointercancel="joyUp">
+          <div class="joyknob" :style="{ transform: 'translateX(' + (joyKnob * 26) + 'px)' }"></div>
+        </div>
         <div class="tbtns">
           <div class="tbtn" @pointerdown="jump">跳</div>
           <div class="tbtn use" @pointerdown="useDown" @pointerup="useUp" @pointercancel="useUp">使用</div>

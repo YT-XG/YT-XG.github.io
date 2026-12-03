@@ -131,6 +131,9 @@ npm run build      # 产出单文件 dist/index.html
 - **iOS**：Safari 的边缘返回 JS 拦不住，改用「⤢ 全屏按钮（HUD 右上，仅触屏显示）+ 竖屏提示 + 加到主屏幕后 `display-mode: standalone` 无返回手势」三条路；`window.__standalone` 可判断当前是否已独立。
 - **旋转**：Phaser `Scale.RESIZE` 在部分机型旋转后收不到尺寸变化，`main.js` 额外监听 `resize / orientationchange / visualViewport` 调 `scale.resize()`，避免半屏黑。
 - **触屏交互**：拖拽易误触，背包物品支持「轻点」——护甲/饰品直接穿，其余进快捷栏（已有则选中，无空格替换当前格）；**长按 620ms 丢弃 1 个**（移动超过 8px 即取消，不会误丢）。
+- **命中层**：`#ui` 是 `pointer-events:none` 的透明层，只有白名单里的元素吃触摸（`.n-modal/.n-button/.slot/.joy/.tbtn/.menu/.eqhint/.toast`）。**新增可点元素必须加进白名单**，否则触摸会穿透到 canvas、按钮看着在却点不开（背包/商店/开箱的 `.eqhint` 就踩过这个坑，已同步加 `touch-action:none` + `:active` 缩放反馈，并改用 `@pointerdown` 触发，去掉移动端 click 的 300ms 判定）。
+- **摇杆**：以摇杆**圆心**为零点（不是按下点），按在圆心右边即向右走、左边即向左，中心 16% 死区；knob 同步做 26px 视觉位移，松手/`pointercancel`/窗口外抬指都会归零（`window` 上挂了兜底监听，避免角色一直跑）。
+- **拇指区留白**：摇杆 `left:34 / bottom:74`（118px 基础尺寸缩到 104px），右侧三键 `right:30 / bottom:70`，都避开系统边缘手势区；`900px` 与 `560px` 两档同步内移，不再贴屏幕边。
 
 ## 背包弹窗样式
 
