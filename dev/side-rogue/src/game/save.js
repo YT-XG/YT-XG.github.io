@@ -24,6 +24,7 @@ export function snapshot() {
     v: 1, w: W, hb: HB, ts: Date.now(), seed: G.seed,
     t: G.t, tod: G.tod, day: G.day, stage: G.stage, kills: G.kills, quest: G.quest,
     eggs: G.eggs, hearts: G.hearts, blood: G.blood, weather: G.weather.type,
+    hard: !!G.hard, wall: !!G.wallAwoken,
     boss: boss ? { idx: boss.bossIdx, hp: Math.round(boss.hp), hpMax: boss.hpMax } : null,
     p: {
       x: +p.x.toFixed(2), y: +p.y.toFixed(2), hp: Math.round(p.hp),
@@ -56,6 +57,7 @@ export function applySave(s) {
   G.t = s.t || 0; G.tod = s.tod ?? 60; G.day = s.day || 1
   G.stage = s.stage || 0; G.kills = s.kills || 0; G.quest = s.quest || 0
   G.eggs = s.eggs || 0; G.hearts = s.hearts || 0; G.blood = !!s.blood
+  G.hard = !!s.hard; G.wallAwoken = !!s.wall
   if (s.weather) { G.weather.type = s.weather; G.weather.t = 60 }
   const d = s.p || {}
   // 旧档（固定功能槽）迁移：快捷栏重置为 9 自由格，原武器槽里的武器挪进快捷栏
@@ -115,10 +117,11 @@ export function applySave(s) {
     const [x, y] = k.split(',').map(Number)
     if (getT(x, y) === TORCH && !G.torches.some(o => o.x === x && o.y === y)) G.torches.push({ x, y })
   }
-  // Boss 接着打：重生一次并恢复血量
-  if (s.boss && s.boss.idx !== undefined && s.boss.idx !== null && G.stage < 4) {
-    const sx = clamp(Math.round(p.x) + 8, 3, W - 4)
-    summonBoss(s.boss.idx, sx + .5, surf[sx] - 1)
+  // Boss 接着打：重生一次并恢复血量（肉山在玩家所处深度重新立起来）
+  if (s.boss && s.boss.idx !== undefined && s.boss.idx !== null && G.stage < 5) {
+    const idx = s.boss.idx | 0
+    if (idx === 4) summonBoss(4, clamp(p.x + (p.face > 0 ? -13 : 13), 3, W - 4), clamp(p.y, 10, H - 10))
+    else { const sx = clamp(Math.round(p.x) + 8, 3, W - 4); summonBoss(idx, sx + .5, surf[sx] - 1) }
     const m = G.mobs.find(o => o.boss && !o.dead)
     if (m && s.boss.hpMax) { m.hp = m.hpMax = s.boss.hpMax; m.hp = Math.max(1, Math.min(m.hpMax, s.boss.hp)) }
   }

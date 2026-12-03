@@ -18,7 +18,7 @@ export const BIOMES = BIOME_DEF.map(d => ({ name: d.name, x0: Math.round(d.a * W
 export const BIOME_ORDER = ['雪原', '草原', '密林', '荒漠', '腐化']
 export function biomeAt(x) { for (const b of BIOMES) if (x >= b.x0 && x < b.x1) return b; return BIOMES[1] }
 
-export const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, SAND = 4, SNOW = 5, ICE = 6, WOOD = 7, LEAF = 8, COPPER = 9, IRON = 10, GOLD = 11, CRYSTAL = 12, LAVA = 13, TORCH = 14, EGG = 15, HEART = 16, ALTAR = 17, ROD = 18, CHEST = 19, CORRUPT = 20, BONE = 21, THORN = 22, CACTUS = 23, SILVER = 24, FROST = 25, CORRUPT_ORE = 26, METEOR = 27
+export const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, SAND = 4, SNOW = 5, ICE = 6, WOOD = 7, LEAF = 8, COPPER = 9, IRON = 10, GOLD = 11, CRYSTAL = 12, LAVA = 13, TORCH = 14, EGG = 15, HEART = 16, ALTAR = 17, ROD = 18, CHEST = 19, CORRUPT = 20, BONE = 21, THORN = 22, CACTUS = 23, SILVER = 24, FROST = 25, CORRUPT_ORE = 26, METEOR = 27, HELL_ORE = 28, BLOOD_SHARD = 29
 export const TILES = {
   [GRASS]: { solid: 1, hard: .35, drop: '土', col: '#7a5230', top: '#7fae5c' },
   [DIRT]: { solid: 1, hard: .3, drop: '土', col: '#7a5230' },
@@ -46,7 +46,10 @@ export const TILES = {
   [CORRUPT]: { solid: 1, hard: .4, drop: '土', col: '#4a3a5a', top: '#7a4a9a' },
   [BONE]: { solid: 0, hard: .05, drop: null, col: '#e8e4d8' },
   [THORN]: { solid: 0, hard: .05, drop: null, col: '#8a3a9a' },
-  [CACTUS]: { solid: 0, hard: .15, drop: '木', col: '#4a8a3a' }
+  [CACTUS]: { solid: 0, hard: .15, drop: '木', col: '#4a8a3a' },
+  // 困难模式才出现（击败血肉之墙后由 infuseHardmode 埋进地底）
+  [HELL_ORE]: { solid: 1, hard: 3.4, drop: '狱炎矿', col: '#5a2a24', ore: '#ff7a3a', minTier: 4 },
+  [BLOOD_SHARD]: { solid: 1, hard: 3.1, drop: '血晶', col: '#4a2038', ore: '#ff4a7a', minTier: 4 }
 }
 export const solidT = t => !!(TILES[t] && TILES[t].solid)
 
@@ -57,16 +60,20 @@ export const ITEM_COL = { '土': '#7a5230', '石': '#8a8a96', '沙': '#d8b56a', 
   '铜裤': '#c96f3a', '铜靴': '#c96f3a', '皮盔': '#b08a5a', '皮靴': '#b08a5a', '银盔': '#d8dce8', '银裤': '#d8dce8', '银靴': '#d8dce8',
   '陨铁盔': '#e8a06a', '陨铁裤': '#e8a06a', '陨铁靴': '#e8a06a',
   '巨力护手': '#e8604a', '猎手披风': '#8a6238', '法力水晶': '#5a9ae8', '咒术法典': '#a06ae8', '冥想念珠': '#8fd4f0', '灵能护符': '#c8a0ff',
-  '唤灵铃': '#c05a8b', '巫毒图腾': '#8a3a9a', '兽群号角': '#e8c04a' }
+  '唤灵铃': '#c05a8b', '巫毒图腾': '#8a3a9a', '兽群号角': '#e8c04a',
+  '狱炎矿': '#ff7a3a', '血晶': '#ff4a7a', '血腥娃娃': '#c04a5a',
+  '狱炎甲': '#ff7a3a', '狱炎盔': '#ff7a3a', '狱炎裤': '#ff7a3a', '狱炎靴': '#ff7a3a', '狱炎之心': '#ff5a2a', '血晶护符': '#ff4a7a' }
 export const ITEM_IC = { '土': '🟫', '石': '⬜', '沙': '🟨', '雪': '❄', '木': '🪵', '凝胶': '🟢', '铜': '🟠', '铁': '⚙', '银': '⚪', '金': '🟡', '魔晶': '🔮', '霜晶': '💎', '腐化矿': '🟣', '陨铁': '☄', '虫壳': '🥚', '腐化组织': '🧠', '冰核': '🧊', '兽皮': '🟤', '火把': '🔥', '药水': '🧪', '引雷针': '🗼', '木弓': '🏹', '木剑': '🗡', '铜剑': '🗡', '铁剑': '🗡', '银剑': '🗡', '魔晶剑': '🗡', '陨铁剑': '🗡', '铁弓': '🏹', '魔晶弓': '🏹', '霜晶法杖': '🔮', '魔晶法杖': '🔮', '铜甲': '🛡', '皮甲': '🛡', '铁甲': '🛡', '银甲': '🛡', '魔晶甲': '🛡', '陨铁甲': '🛡', '铜盔': '⛑', '铁盔': '⛑', '魔晶盔': '⛑', '皮裤': '👖', '铁裤': '👖', '魔晶裤': '👖', '铁靴': '👢', '魔晶靴': '👢', '疾风靴': '👢', '矿工头盔': '⛑', '磁力戒指': '💍', '再生护符': '📿', '雷霆徽章': '⚡', '冰抗披风': '🧣', '幸运币': '🪙',
   '轻羽靴': '🪽', '狂战项链': '📿', '嗜血指环': '🩸', '荆棘护腕': '🌵', '守誓护符': '🛡', '猎人之眼': '👁', '疾行腰带': '🎗',
   '幸运四叶草': '🍀', '学者吊坠': '📘', '守财奴钱袋': '💰', '矿工手套': '🧤', '磁力核心': '🧲', '夜视护目镜': '🥽', '雷神之戒': '⚡', '冰霜之心': '❄', '回复之泉': '💧',
   '铜裤': '👖', '铜靴': '👢', '皮盔': '⛑', '皮靴': '👢', '银盔': '⛑', '银裤': '👖', '银靴': '👢',
   '陨铁盔': '⛑', '陨铁裤': '👖', '陨铁靴': '👢',
   '巨力护手': '🥊', '猎手披风': '🧥', '法力水晶': '🔷', '咒术法典': '📕', '冥想念珠': '📿', '灵能护符': '🔯',
-  '唤灵铃': '🔔', '巫毒图腾': '🪶', '兽群号角': '📯' }
+  '唤灵铃': '🔔', '巫毒图腾': '🪶', '兽群号角': '📯',
+  '狱炎矿': '🔥', '血晶': '🩸', '血腥娃娃': '🪆', '狱炎剑': '🗡', '狱炎弓': '🏹', '狱焰法杖': '🔥', '血晶法杖': '🩸',
+  '狱炎甲': '🛡', '狱炎盔': '⛑', '狱炎裤': '👖', '狱炎靴': '👢', '狱炎之心': '❤', '血晶护符': '📿' }
 export const icOf = it => ITEM_IC[it] || '📦'
-export const ORES = ['铜', '铁', '银', '金', '魔晶', '霜晶', '腐化矿', '陨铁']
+export const ORES = ['铜', '铁', '银', '金', '魔晶', '霜晶', '腐化矿', '陨铁', '狱炎矿', '血晶']
 export const ITEM_CAT = it => ORES.includes(it) ? '矿物' : (EQUIP_BY_ID[it] ? '装备' : (['火把', '药水', '引雷针'].includes(it) ? '消耗' : '材料'))
 
 // ---- 装备 / 饰品定义 ----
@@ -141,7 +148,19 @@ export const EQUIP = [
   { id: '灵能护符', slot: 'acc', ic: '🔯', magic: .1, mana: 50, manaRegen: 1, cost: { 霜晶: 4, 魔晶: 2 }, desc: '法术伤害+10% · 法力+50 · 回蓝+1/s' },
   { id: '唤灵铃', slot: 'acc', ic: '🔔', summon: .2, minions: 1, cost: { 腐化组织: 3, 银: 5 }, desc: '召唤灵体×1 · 召唤伤害+20%' },
   { id: '巫毒图腾', slot: 'acc', ic: '🪶', summon: .15, minions: 1, cost: { 兽皮: 6, 腐化组织: 3 }, desc: '召唤灵体×1 · 召唤伤害+15%' },
-  { id: '兽群号角', slot: 'acc', ic: '📯', summon: .25, minions: 1, hp: 60, cost: { 兽皮: 8, 冰核: 2 }, desc: '召唤灵体×1 · 召唤伤害+25% · 生命+60' }
+  { id: '兽群号角', slot: 'acc', ic: '📯', summon: .25, minions: 1, hp: 60, cost: { 兽皮: 8, 冰核: 2 }, desc: '召唤灵体×1 · 召唤伤害+25% · 生命+60' },
+
+  // ---- 困难模式（击败血肉之墙后解锁）----
+  { id: '狱炎剑', slot: 'weapon', kind: 'sword', ic: '🗡', atk: 220, mult: 1.6, range: 3.8, kb: 8, cost: { 狱炎矿: 10, 魔晶: 6 }, desc: '攻+220 · 近战倍率1.6 · 火刃', hardOnly: 1 },
+  { id: '狱炎弓', slot: 'weapon', kind: 'bow', ic: '🏹', atk: 160, mult: 1.5, kb: 4, cost: { 狱炎矿: 8, 银: 8 }, desc: '攻+160 · 远程倍率1.5 · 爆裂箭', hardOnly: 1 },
+  { id: '狱焰法杖', slot: 'weapon', kind: 'staff', ic: '🔥', atk: 170, mult: 1.6, kb: 2.4, manaCost: 26, cost: { 狱炎矿: 8, 血晶: 4 }, desc: '攻+170 · 法术倍率1.6 · 每发耗蓝26', hardOnly: 1 },
+  { id: '血晶法杖', slot: 'weapon', kind: 'staff', ic: '🩸', atk: 130, mult: 1.45, kb: 2, manaCost: 16, cost: { 血晶: 8, 魔晶: 4 }, desc: '攻+130 · 法术倍率1.45 · 每发耗蓝16', hardOnly: 1 },
+  { id: '狱炎甲', slot: 'armor', ic: '🛡', def: 210, hp: 420, cost: { 狱炎矿: 12 }, desc: '防+210 · 生命+420', hardOnly: 1 },
+  { id: '狱炎盔', slot: 'head', ic: '⛑', def: 130, hp: 280, cost: { 狱炎矿: 8 }, desc: '防+130 · 生命+280', hardOnly: 1 },
+  { id: '狱炎裤', slot: 'pants', ic: '👖', def: 155, hp: 340, cost: { 狱炎矿: 9 }, desc: '防+155 · 生命+340', hardOnly: 1 },
+  { id: '狱炎靴', slot: 'boots', ic: '👢', def: 85, spd: 1.8, cost: { 狱炎矿: 7 }, desc: '防+85 · 移速+1.8', hardOnly: 1 },
+  { id: '狱炎之心', slot: 'acc', ic: '❤', dmg: .12, hp: 220, cost: { 狱炎矿: 6, 血晶: 3 }, desc: '所有伤害+12% · 生命+220', hardOnly: 1 },
+  { id: '血晶护符', slot: 'acc', ic: '📿', summon: .3, mana: 80, manaRegen: 2, cost: { 血晶: 5, 魔晶: 3 }, desc: '召唤伤害+30% · 法力+80 · 回蓝+2/s', hardOnly: 1 }
 ]
 export const EQUIP_BY_ID = Object.fromEntries(EQUIP.map(e => [e.id, e]))
 
@@ -201,6 +220,15 @@ export const SETS = [
       { n: 3, desc: '生命+250', add: { hp: 250 } },
       { n: 4, desc: '近战伤害+30% · 减伤8%', add: { melee: .3, guard: .08 } }
     ]
+  },
+  {
+    id: 'hell', name: '狱炎', col: '#ff7a3a', role: '近战·终局',
+    pieces: ['狱炎甲', '狱炎盔', '狱炎裤', '狱炎靴'],
+    tiers: [
+      { n: 2, desc: '防御+60', add: { def: 60 } },
+      { n: 3, desc: '近战伤害+20% · 生命+300', add: { melee: .2, hp: 300 } },
+      { n: 4, desc: '近战伤害+25% · 反伤15%', add: { melee: .25, thorns: .15 } }
+    ]
   }
 ]
 export const SET_BY_ID = Object.fromEntries(SETS.map(s => [s.id, s]))
@@ -210,10 +238,12 @@ export const RECIPES = [
   { id: 'potion', name: '治疗药水', ic: '🧪', cat: '消耗', cost: { 凝胶: 4 }, give: { 药水: 1 }, repeat: 1, desc: '回复 400 生命' },
   { id: 'pick2', name: '铜镐', ic: '⛏', cat: '工具', cost: { 铜: 6 }, pickTier: 2, desc: '挖 铁/银/霜晶/腐化矿' },
   { id: 'pick3', name: '铁镐', ic: '⛏', cat: '工具', cost: { 铁: 8 }, pickTier: 3, desc: '挖 金/魔晶' },
-  { id: 'pick4', name: '魔晶镐', ic: '⛏', cat: '工具', cost: { 魔晶: 6, 金: 3 }, pickTier: 4, desc: '挖 陨铁' },
+  { id: 'pick4', name: '魔晶镐', ic: '⛏', cat: '工具', cost: { 魔晶: 6, 金: 3 }, pickTier: 4, desc: '挖 陨铁/狱炎矿/血晶' },
   { id: 'rod', name: '引雷针', ic: '🗼', cat: '工具', cost: { 金: 6, 魔晶: 4 }, give: { 引雷针: 1 }, repeat: 1, desc: '雷暴天召唤 Boss' },
+  // 终局召唤物：击败雷暴之眼（stage>=4）解锁；只能在地底深处使用
+  { id: 'voodoo', name: '血腥娃娃', ic: '🪆', cat: '消耗', cost: { 腐化组织: 6, 金: 4, 魔晶: 4 }, give: { 血腥娃娃: 1 }, repeat: 1, gate: 4, desc: '地底深处(y>140)使用 · 唤醒血肉之墙' },
   // 装备类可重复打造（品质 + 随机词条每件不同，用材料刷装）
-  ...EQUIP.map(e => ({ id: e.id, name: e.id, ic: e.ic, cat: e.slot === 'weapon' ? '武器' : (['armor', 'head', 'pants', 'boots'].includes(e.slot) ? '护甲' : '饰品'), cost: e.cost, give: { [e.id]: 1 }, repeat: 1, desc: e.desc, set: (SETS.find(s => s.pieces.includes(e.id)) || {}).name }))
+  ...EQUIP.map(e => ({ id: e.id, name: e.id, ic: e.ic, cat: e.slot === 'weapon' ? '武器' : (['armor', 'head', 'pants', 'boots'].includes(e.slot) ? '护甲' : '饰品'), cost: e.cost, give: { [e.id]: 1 }, repeat: 1, desc: e.desc, hard: e.hardOnly, set: (SETS.find(s => s.pieces.includes(e.id)) || {}).name }))
 ]
 
 export const MOBS = {
@@ -233,7 +263,9 @@ export const BOSS_DEFS = [
   { name: '沙暴蠕王', hp: 6000, atk: 180, def: 80, col: '#c9a05a' },
   { name: '霜核巨像', hp: 9500, atk: 220, def: 120, col: '#8fd4f0' },
   { name: '腐化双子', hp: 5500, atk: 160, def: 60, col: '#c05a8b' },
-  { name: '雷暴之眼', hp: 15000, atk: 260, def: 100, col: '#e8d44a' }
+  { name: '雷暴之眼', hp: 15000, atk: 260, def: 100, col: '#e8d44a' },
+  // 第 5 位：终局 Boss，击败后进入困难模式（世界重生矿、怪物强化）
+  { name: '血肉之墙', hp: 26000, atk: 300, def: 140, col: '#c04a5a' }
 ]
 
 // ---- 怪物等级 / 精英 / 掉落品质 / 主角经验 ----

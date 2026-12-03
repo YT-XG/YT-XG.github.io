@@ -151,11 +151,15 @@ const bagCells = computed(() => {
 function canCraft(r) {
   if (!r.repeat && store.owned[r.id]) return false
   if (r.pickTier && store.pickTier >= r.pickTier) return false
+  if (r.gate && store.stage < r.gate) return false
+  if (r.hard && !store.hard) return false
   return Object.entries(r.cost).every(([k, v]) => (store.inv[k] || 0) >= v)
 }
+// 未解锁的配方（困难模式 / 前置 Boss）先不进列表，靠任务栏引导
+const locked = r => (r.gate && store.stage < r.gate) || (r.hard && !store.hard)
 const craftGroups = computed(() => {
   const g = {}
-  for (const r of RECIPES) (g[r.cat] = g[r.cat] || []).push(r)
+  for (const r of RECIPES) { if (locked(r)) continue; (g[r.cat] = g[r.cat] || []).push(r) }
   return ['武器', '护甲', '饰品', '工具', '消耗'].filter(c => g[c]).map(c => ({
     cat: c,
     list: g[c].slice().sort((a, b) => (canCraft(b) ? 1 : 0) - (canCraft(a) ? 1 : 0))

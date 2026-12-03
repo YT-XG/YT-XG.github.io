@@ -1,6 +1,6 @@
 import { T, W, H, GRAV, MAXFALL, JUMPV, PSPD, DAY_LEN, NIGHT_AT, WEATHER_MIN, WEATHER_MAX, K, AIR, LAVA, TORCH, DIRT, STONE, ROD, ALTAR, EGG, HEART, CHEST, METEOR, TILES, solidT, biomeAt, ITEM_COL, RECIPES, MOBS, BOSS_DEFS, PICK_ID, HOTBAR_SIZE, DEFAULT_BAR, PLACE_TILE, WEATHERS, EQUIP, EQUIP_BY_ID, SETS, SHOP, MOB_LV_WEIGHTS, MOB_LV_HP, MOB_LV_ATK, MOB_LV_POISE, ELITE_MUL, WEAPON_DROP_CHANCE, WEAPON_POOL, xpNeed, lvCap, xpOf, equipQ, registerSavedWeapons, QUALITY, PICK_NAMES } from './constants.js'
 import { clamp, lerp, dist, sign, makeRng } from './rng.js'
-import { world, surf, getT, setT, solidAt, rectSolid, POI, genWorld, meteorCrater, beginEditLog } from './world.js'
+import { world, surf, getT, setT, solidAt, rectSolid, POI, genWorld, meteorCrater, beginEditLog, infuseHardmode } from './world.js'
 import { sfx, setRain } from './audio.js'
 
 export const hooks = { toast: () => {}, fx: () => {}, tileChanged: () => {}, gameOver: () => {}, summon: () => {}, save: () => {} }
@@ -17,7 +17,7 @@ export const G = {
   started: false, over: false, win: false, t: 0,
   tod: 60, day: 1, blood: false, bloodRolled: false,
   weather: { type: 'CLEAR', t: 50, lastBliz: -999, lastStorm: -999 },
-  stage: 0, quest: 0, kills: 0,
+  stage: 0, quest: 0, kills: 0, hard: false, wallAwoken: false,
   eggs: 0, hearts: 0, rodTimer: 0,
   player: null, mobs: [], projs: [], drops: [], parts: [], rings: [], floats: [], hazards: [], torches: [], minions: [],
   shake: 0, flash: 0, flashCol: '#ffffff', slowAura: false, god: false,
@@ -437,6 +437,45 @@ export function revive() {
   glowPuff(p.x, p.y, '#dff4ff', 6, 2.5)
   hooks.save()
 }
+// ---------- 终局：血腥娃娃召唤血肉之墙 ----------
+export const VOODOO_Y = 140
+export function useVoodoo() {
+  const p = G.player
+  if (!(p.inv['血腥娃娃'] > 0)) return
+  if (p.y < VOODOO_Y) {
+    p.cd = .6
+    hooks.toast(`血腥娃娃吸取不到地底的怨气 · 需要下到 y>${VOODOO_Y} 深处（当前 ${Math.round(p.y)}）`, true)
+    return
+  }
+  if (G.mobs.some(m => m.boss && !m.dead)) { p.cd = .6; hooks.toast('已有 Boss 在场，先解决它'); return }
+  // 消耗一个
+  p.inv['血腥娃娃']--
+  if (p.inv['血腥娃娃'] <= 0) {
+    delete p.inv['血腥娃娃']
+    const i = p.bar.indexOf('血腥娃娃'); if (i >= 0) p.bar[i] = null
+  }
+  p.cd = 1
+  G.wallAwoken = true
+  const bx = clamp(p.x - p.face * 13, 3, W - 4)
+  summonBoss(4, bx, clamp(p.y, 20, H - 6))
+}
+
+// ---------- 困难模式 ----------
+export function enterHardmode() {
+  if (G.hard) return
+  G.hard = true
+  G.flash = .9; G.flashCol = '#ff3a2a'; G.shake = 1.2
+  sfx('roar')
+  flash('#ff3a2a', .8)
+  // 世界重生矿（走差分，可存档）
+  let ore = { hell: 0, blood: 0, hellCells: 0, bloodCells: 0 }
+  try { ore = infuseHardmode(G.seed + G.stage) } catch (e) { console.error('infuseHardmode', e) }
+  hooks.toast('血肉之墙崩塌 · 世界进入【困难模式】', true)
+  setTimeout(() => hooks.toast(`地底生成 ${ore.hellCells} 格狱炎矿 / ${ore.bloodCells} 格血晶 · 魔晶镐可挖`, true), 1500)
+  setTimeout(() => hooks.toast('怪物等级整体上调 · 白天也会出没 · 精英更常见', true), 3000)
+  setTimeout(() => hooks.toast('新装备解锁：狱炎剑 / 狱炎弓 / 狱焰法杖 / 狱炎套 / 狱炎之心', true), 4500)
+  hooks.save()
+}
 export function onBossDead(m) {
   burst(m.x, m.y, '#ffd76a', 30)
   sparks(m.x, m.y, '#ffe9a0', 24, 0, 13)
@@ -458,13 +497,19 @@ export function onBossDead(m) {
   sfx('roar')
   addCoins(40, m.x, m.y)
   spawnDrop(m.x, m.y, '魔晶', 4); spawnDrop(m.x, m.y, '金', 3); spawnDrop(m.x, m.y, '药水', 2)
-  if (G.stage >= 4) setTimeout(() => endGame(true), 1200)
+  if (m.bossIdx === 4) {
+    // 终局 Boss：不掉通关，直接开门进入困难模式继续玩
+    spawnDrop(m.x, m.y, '狱炎矿', 6); spawnDrop(m.x, m.y, '血晶', 4)
+    enterHardmode()
+  } else if (G.stage === 4 && !G.hard) {
+    setTimeout(() => hooks.toast('雷暴之眼陨落 · 地底深处传来血肉的脉动（可合成 血腥娃娃）', true), 1600)
+  }
 }
 export function endGame(win) {
   if (G.over) return
   G.over = true; G.win = win
   setRain(false)
-  hooks.gameOver(win, `存活 ${(G.t / 60).toFixed(1)} 分钟 · 第 ${G.day} 天 · 击杀 ${G.kills} · 讨伐 Boss ${G.stage}/4`)
+  hooks.gameOver(win, `存活 ${(G.t / 60).toFixed(1)} 分钟 · 第 ${G.day} 天 · 击杀 ${G.kills} · 讨伐 Boss ${G.stage}/5${G.hard ? ' · 困难模式' : ''}`)
 }
 
 // ---------- 物理 ----------
@@ -506,6 +551,8 @@ export function craft(id) {
   const p = G.player, rc = RECIPES.find(r => r.id === id); if (!rc) return
   if (!rc.repeat && p.owned[id]) return
   if (rc.pickTier && p.pickTier >= rc.pickTier) { hooks.toast('已有同级或更高的镐'); return }
+  if (rc.gate && G.stage < rc.gate) { hooks.toast('击败 ' + (BOSS_DEFS[rc.gate - 1] || { name: '前置 Boss' }).name + ' 后才能合成'); return }
+  if (rc.hard && !G.hard) { hooks.toast('需要先击败血肉之墙（困难模式）'); return }
   if (!Object.entries(rc.cost).every(([k, v]) => (p.inv[k] || 0) >= v)) { hooks.toast('材料不足'); return }
   for (const [k, v] of Object.entries(rc.cost)) p.inv[k] -= v
   // 合成装备随机品质（武器/头/甲/裤/鞋/饰品通用）
@@ -532,7 +579,7 @@ export function craft(id) {
   sfx('craft')
   // 造出武器 / 可放置物时，若快捷栏还有空格，自动塞进去（不用手动拖也能立刻用）
   const madeEq = madeId && EQUIP_BY_ID[madeId]
-  const usable = madeEq && madeEq.slot === 'weapon' || (madeId && PLACE_TILE[madeId]) || madeId === '药水'
+  const usable = madeEq && madeEq.slot === 'weapon' || (madeId && PLACE_TILE[madeId]) || madeId === '药水' || madeId === '血腥娃娃'
   if (usable && (p.inv[madeId] || 0) > 0) {
     ensureBar(p)
     if (!p.bar.includes(madeId)) {
@@ -809,6 +856,7 @@ export function playerUpdate(dt) {
     if (held === PICK_ID) doMine(dt)
     else if (!held) doBare(dt)
     else if (held === '药水') { if (p.cd <= 0) doPotion() }
+    else if (held === '血腥娃娃') { if (p.cd <= 0) useVoodoo() }
     else if (PLACE_TILE[held]) { if (p.placeCd <= 0) doPlace(held) }
     else if (wep) {
       if (!(p.inv[held] > 0)) { p.mineT = null }
@@ -864,11 +912,13 @@ export function updateMinions(dt) {
 }
 
 // ---------- 怪物 ----------
-/** 按 50/30/10/8/5 权重掷怪物等级（1-5，5=精英） */
+/** 按 50/30/10/8/5 权重掷怪物等级（1-5，5=精英）；困难模式整体上调一档（精英 20%） */
+const HARD_LV_WEIGHTS = [22, 26, 20, 15, 17]
 export function rollMobLv() {
-  const total = MOB_LV_WEIGHTS.reduce((a, b) => a + b, 0)
+  const W8 = G.hard ? HARD_LV_WEIGHTS : MOB_LV_WEIGHTS
+  const total = W8.reduce((a, b) => a + b, 0)
   let r = R() * total
-  for (let i = 0; i < MOB_LV_WEIGHTS.length; i++) { r -= MOB_LV_WEIGHTS[i]; if (r < 0) return i + 1 }
+  for (let i = 0; i < W8.length; i++) { r -= W8[i]; if (r < 0) return i + 1 }
   return 1
 }
 export function spawnMobAt(type, x, y, lvForce) {
@@ -887,6 +937,8 @@ export function spawnMobAt(type, x, y, lvForce) {
     phase: R() * 6.28, state: d.ai === 'burrow' ? 'buried' : '', tele: 0, dead: false, boss: false
   }
   if (G.blood && (type === 'wolf' || type === 'crawler')) { m.atk = Math.round(m.atk * 1.3); m.spd *= 1.15 }
+  // 困难模式：所有怪额外 15% 生命 / 攻击
+  if (G.hard) { m.hp = Math.round(m.hp * 1.15); m.hpMax = m.hp; m.atk = Math.round(m.atk * 1.15) }
   G.mobs.push(m); return m
 }
 function surfaceSpawnPos(px) {
@@ -899,10 +951,10 @@ function trySpawn(dt) {
   const night = G.tod >= NIGHT_AT
   const p = G.player
   const underground = p.y > surf[clamp(Math.floor(p.x), 0, W - 1)] + 10
-  // 地表白天不刷怪（血月除外），夜里才出怪
-  if (!underground && !night && !G.blood) { G.spawnT = .6; return }
-  G.spawnT = G.blood ? 1.2 : (night ? 2.0 : 2.6)
-  const cap = G.blood ? 11 : (night ? 8 : 9)
+  // 地表白天不刷怪（血月/困难模式除外），夜里才出怪
+  if (!underground && !night && !G.blood && !G.hard) { G.spawnT = .6; return }
+  G.spawnT = G.hard ? (G.blood ? .9 : 1.5) : (G.blood ? 1.2 : (night ? 2.0 : 2.6))
+  const cap = (G.blood ? 11 : (night ? 8 : 9)) + (G.hard ? 2 : 0)
   const alive = G.mobs.filter(m => !m.dead && !m.boss).length
   if (alive >= cap) return
   let type = null, pos = null
@@ -1016,19 +1068,32 @@ export function summonBoss(n, x, y) {
       const m = makeBoss(n, d, x + off, y - 4); m.twins = true; m.role = off < 0 ? 'dash' : 'shoot'
       G.mobs.push(m)
     }
+  } else if (n === 4) {
+    // 血肉之墙：整面肉墙从玩家背后碾过来，出生即贴地跟随
+    const m = makeBoss(4, d, x, clamp(y, 10, H - 10))
+    m.dir = sign(x - G.player.x) || 1
+    G.mobs.push(m)
+    G.shake = 1; flash('#ff3a2a', .5)
+    setTimeout(() => hooks.toast('血肉之墙开始推进 · 撞上就是重伤，边退边打！', true), 900)
   } else {
     const m = makeBoss(n, d, x, y - (n === 0 ? 0 : 6))
     if (n === 0) { m.ai = 'burrow'; m.state = 'buried'; m.y = y + 3 }
     G.mobs.push(m)
   }
 }
+const BOSS_SIZE = {
+  0: [1.6, 1.6, 8, 'burrow'],
+  1: [2.4, 3.0, 1.8, 'walk'],
+  2: [1.6, 1.6, 4.5, 'fly'],
+  3: [2.6, 2.6, 4.5, 'fly'],
+  4: [5, 11, 2.2, 'wall']
+}
 function makeBoss(n, d, x, y) {
+  const [w, h, spd, ai] = BOSS_SIZE[n]
   return {
     type: 'boss' + n, name: d.name, boss: true, bossIdx: n, x, y, vx: 0, vy: 0,
-    w: n === 0 ? 1.6 : (n === 1 ? 2.4 : (n === 2 ? 1.6 : 2.6)), h: n === 0 ? 1.6 : (n === 1 ? 3.0 : (n === 2 ? 1.6 : 2.6)),
-    hp: d.hp, hpMax: d.hp, atk: d.atk, def: d.def, spd: n === 0 ? 8 : (n === 1 ? 1.8 : 4.5),
-    ai: n === 0 ? 'burrow' : (n === 1 ? 'walk' : 'fly'),
-    poise: 400, poiseMax: 400, stun: 0, vuln: 0, hurtT: 0, cd: 2, cd2: 3, cd3: 5,
+    w, h, hp: d.hp, hpMax: d.hp, atk: d.atk, def: d.def, spd, ai,
+    poise: n === 4 ? 900 : 400, poiseMax: n === 4 ? 900 : 400, stun: 0, vuln: 0, hurtT: 0, cd: 2, cd2: 3, cd3: 5,
     col: d.col, phase: 0, state: n === 0 ? 'buried' : '', tele: 0, pat: 0, patT: 0, hist: [], dead: false, drop: null
   }
 }
@@ -1125,8 +1190,57 @@ function bossUpdate(m, dt, d, dx, dy) {
       moveBody(m, dt, true)
       break
     }
+    case 4: {
+      // 血肉之墙：不走路、无视地形，整面墙以固定方向横推；垂直方向缓慢贴着玩家
+      if (Math.abs(dx) > 2.5) m.dir = sign(dx)
+      // 拉开太远就加速碾上来（防止无限放风筝，但不会瞬移穿过玩家）
+      const gap = Math.abs(dx)
+      const rush = gap > 26 ? 2.6 : (gap > 16 ? 1.6 : 1)
+      // 推进上限：贴到玩家身体（半宽之和）就停，靠 overlap 咬住并把人推走
+      const stopGap = (m.w + p.w) / 2 - .1
+      const stepX = Math.min(m.spd * rush * dt, Math.max(0, gap - stopGap))
+      m.x = clamp(m.x + m.dir * stepX, m.w / 2 + .4, W - m.w / 2 - .4)
+      m.y = lerp(m.y, clamp(p.y - 1, 8, H - 8), Math.min(1, dt * (m.p2 ? 1.5 : .85)))
+      m.atEdge = (m.dir > 0 && m.x >= W - m.w / 2 - .5) || (m.dir < 0 && m.x <= m.w / 2 + .5)
+      // 三连血肉弹（朝玩家预瞄）
+      if (m.cd <= 0) {
+        m.cd = m.p2 ? .95 : 1.65
+        const sx0 = m.x + m.dir * (m.w / 2 + .4)
+        for (const k of [-2.4, 0, 2.4]) {
+          const sy0 = clamp(m.y + k, 3, H - 4)
+          const ax = p.x - sx0, ay = (p.y - .3) - sy0, l = Math.hypot(ax, ay) || 1
+          G.projs.push({ x: sx0, y: sy0, vx: ax / l * 8.5, vy: ay / l * 8.5, g: 0, dmg: m.atk * .32, from: 'm', type: 'blood', col: '#ff4a6a', life: 3.6 })
+        }
+        sfx('shoot')
+      }
+      // 撕开躯体放爬行者
+      if (m.cd2 <= 0) {
+        m.cd2 = m.p2 ? 6.5 : 10
+        if (G.mobs.filter(x => !x.dead && !x.boss).length < 10) {
+          spawnMobAt('crawler', m.x + m.dir * 2, m.y - 4, 5)
+          spawnMobAt('crawler', m.x - m.dir * 2, m.y + 4, 5)
+          burst(m.x, m.y - 4, '#a03a6a', 8)
+        }
+      }
+      // 残血：墙底滴岩浆
+      if (m.p3) {
+        m.cd3 -= dt
+        if (m.cd3 <= 0) {
+          m.cd3 = .5
+          G.projs.push({ x: m.x + (R() - .5) * m.w, y: m.y + m.h / 2 - 2, vx: (R() - .5) * 3, vy: 1.5, g: 16, dmg: m.atk * .3, from: 'm', type: 'blood', col: '#ff8a3a', life: 2.6 })
+        }
+      }
+      // 碾到玩家：重伤 + 强推
+      if (overlap(m, p)) {
+        hurtPlayer(m.atk * .55, m.dir)
+        p.vx = m.dir * 12; p.vy = -7
+      }
+      if (R() < dt * 10) burst(m.x + (R() - .5) * m.w, m.y + (R() - .5) * m.h * .85, m.p2 ? '#ff4a6a' : '#c04a5a', 1)
+      break
+    }
   }
-  if (m.state !== 'buried' && m.state !== 'tele' && overlap(m, p)) hurtPlayer(m.atk, sign(p.x - m.x))
+  // 肉山（4）的碾压判定在自己的分支里按 55% 攻击结算，这里跳过，避免双倍伤害
+  if (m.bossIdx !== 4 && m.state !== 'buried' && m.state !== 'tele' && overlap(m, p)) hurtPlayer(m.atk, sign(p.x - m.x))
 }
 
 // ---------- 弹体 / 雷柱 ----------
@@ -1291,7 +1405,10 @@ export const QUESTS = [
   { txt: '腐化之地 · 击碎 3 颗腐化之心 {hearts}/3', check: () => G.hearts >= 3, target: () => nearestPOI(POI.hearts) },
   { txt: '击败 腐化双子', check: () => G.stage >= 3, target: () => bossPos() },
   { txt: '合成引雷针(金×6+魔晶×4) · 雷暴天立于地表', check: () => G.stage >= 4, target: () => null },
-  { txt: '击败 雷暴之眼', check: () => G.stage >= 4, target: () => bossPos() }
+  { txt: '击败 雷暴之眼', check: () => G.stage >= 4, target: () => bossPos() },
+  { txt: '合成 血腥娃娃(腐化组织×6+金×4+魔晶×4) · 下到地底 y>140 使用', check: () => !!G.wallAwoken, target: () => null },
+  { txt: '击败 血肉之墙 · 开启困难模式', check: () => G.hard, target: () => bossPos() },
+  { txt: '挖掘 狱炎矿/血晶 · 打造狱炎套（需魔晶镐）', check: () => G.hard && Object.keys(G.player.owned || {}).some(k => /^(狱炎|狱焰|血晶)/.test(k)), target: () => null }
 ]
 function nearestPOI(list) {
   const p = G.player; let best = null, bd = 1e9

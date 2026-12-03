@@ -134,6 +134,7 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); clearInterval(hudTimer) })
           <span>1-9 切换 · E 背包 · C 合成 · M 静音</span>
         </template>
         <span class="hint-line">套装凑 2/3/4 件解锁加成 · 法杖耗蓝（蓝条在血条下方）· 召唤饰品给灵体</span>
+        <span class="hint-line">击败 4 位 Boss 后合成「血腥娃娃」下地底 y>140 使用 → 血肉之墙 → 困难模式 + 狱炎套</span>
       </div>
     </div>
 
@@ -147,7 +148,7 @@ onBeforeUnmount(() => { cancelAnimationFrame(raf); clearInterval(hudTimer) })
           <div class="xpbar"><div class="xpfill" :class="{ maxed: store.lv >= store.cap }" :style="{ width: xpPct + '%' }"></div></div>
           <span class="xptxt">{{ store.lv >= store.cap ? 'MAX·经验转金币' : store.xp + '/' + store.xpNeed }}</span>
         </div>
-        <div class="stats">⚔{{ store.atk }} 🛡{{ store.def }} · 击杀{{ store.kills }} · Boss{{ store.stage }}/4 · 金{{ store.coins }}</div>
+        <div class="stats">⚔{{ store.atk }} 🛡{{ store.def }} · 击杀{{ store.kills }} · Boss{{ store.stage }}/5 · 金{{ store.coins }}<span v-if="store.hard" class="hardtag">困难</span></div>
       </div>
       <div class="hud-tc">
         <div class="quest">{{ store.questTxt }}</div>

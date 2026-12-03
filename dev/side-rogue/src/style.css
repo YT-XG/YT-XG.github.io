@@ -26,6 +26,7 @@ body { background: #0a0e18; font-family: 'Segoe UI', 'Microsoft YaHei', monospac
 .mpbar.low .mpfill { background: linear-gradient(#ffb0a0, #c8483a); }
 .mpbar.low span { color: #ffd8cc; }
 .stats { margin-top: 6px; font-size: 12px; color: #c8d2e4; text-shadow: 0 1px 2px #000; }
+.hardtag { margin-left: 6px; padding: 1px 5px; font-size: 10px; font-weight: 700; color: #ffd0be; background: #7a1f1f; border: 1px solid #ff5a3a; border-radius: 3px; box-shadow: 0 0 6px rgba(255, 90, 58, .5); }
 .lvrow { display: flex; align-items: center; gap: 6px; margin-top: 4px; width: 220px; }
 .lvtag { font-size: 11px; font-weight: 700; color: #9ad4ff; background: #10203a; border: 1px solid #2a4a7a; padding: 1px 5px; text-shadow: 0 1px 2px #000; white-space: nowrap; }
 .lvtag.maxed { color: #ffd76a; border-color: #7a5a1a; background: #2a2010; }

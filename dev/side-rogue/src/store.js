@@ -10,7 +10,7 @@ export const store = reactive({
   mana: 100, manaMax: 100, manaRegen: 3, minions: 0, sets: [],
   lv: 1, xp: 0, xpNeed: 52, cap: 20,
   day: 1, tod: 60, night: false, blood: false, weather: 'CLEAR', weatherName: '晴朗',
-  stage: 0, kills: 0, quest: 0, questTxt: '', poiDist: 0, poiDir: 0,
+  stage: 0, kills: 0, quest: 0, questTxt: '', poiDist: 0, poiDir: 0, hard: false,
   sel: 0, slots: [], inv: {}, unlock: {}, owned: {},
   coins: 60, downT: 0, downLost: 0, nearShop: false, shopOpen: false, shop: SHOP, nearChest: false,
   hasSave: false, saveInfo: '',
@@ -38,7 +38,7 @@ export function pushHud() {
   store.lv = p.lv || 1; store.xp = p.xp || 0; store.xpNeed = xpNeed(p.lv || 1); store.cap = lvCap(G.stage)
   store.day = G.day; store.tod = G.tod; store.night = G.tod >= NIGHT_AT; store.blood = G.blood
   store.weather = G.weather.type; store.weatherName = WEATHERS[G.weather.type]
-  store.stage = G.stage; store.kills = G.kills; store.sel = p.sel
+  store.stage = G.stage; store.kills = G.kills; store.sel = p.sel; store.hard = !!G.hard
   store.inv = { ...p.inv }; store.unlock = { ...p.unlock }; store.owned = { ...p.owned }
   store.equip = { head: p.equip.head, armor: p.equip.armor, pants: p.equip.pants, boots: p.equip.boots, acc: [...p.equip.acc] }
   store.pickTier = p.pickTier

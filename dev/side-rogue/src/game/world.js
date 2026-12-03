@@ -1,4 +1,4 @@
-import { T, W, H, AIR, GRASS, DIRT, STONE, SAND, SNOW, ICE, WOOD, LEAF, TORCH, COPPER, IRON, GOLD, CRYSTAL, SILVER, FROST, CORRUPT_ORE, METEOR, LAVA, EGG, HEART, ALTAR, CHEST, CORRUPT, BONE, THORN, CACTUS, TILES, solidT, biomeAt, BIOMES } from './constants.js'
+import { T, W, H, AIR, GRASS, DIRT, STONE, SAND, SNOW, ICE, WOOD, LEAF, TORCH, COPPER, IRON, GOLD, CRYSTAL, SILVER, FROST, CORRUPT_ORE, METEOR, LAVA, EGG, HEART, ALTAR, CHEST, CORRUPT, BONE, THORN, CACTUS, HELL_ORE, BLOOD_SHARD, TILES, solidT, biomeAt, BIOMES } from './constants.js'
 import { makeRng, noise1, noise2, clamp } from './rng.js'
 
 export const world = new Uint8Array(W * H)
@@ -289,12 +289,37 @@ export function genWorld(SEED) {
 }
 
 // 陨石坑：血月/雷暴夜坠落，地表嵌入陨铁
-export function meteorCrater(cx) {
-  cx = clamp(cx, 3, W - 4)
+export function meteorCrater(cx) {  cx = clamp(cx, 3, W - 4)
   const s = surf[cx]
   for (let dx = -2; dx <= 2; dx++) for (let y = s - 4; y < s - 1; y++) setT(cx + dx, y, AIR)
   for (let dx = -2; dx <= 2; dx++) for (let dy = -1; dy <= 1; dy++) {
     if (Math.abs(dx) + Math.abs(dy) <= 3) setT(cx + dx, s + dy, METEOR)
   }
   return { x: cx, y: s }
+}
+
+/**
+ * 困难模式：世界重生矿。击败血肉之墙后调用一次。
+ * 把地底深处已有石头按随机采样替换成狱炎矿 / 血晶（2×2 小簇，70% 概率成矿斑）。
+ * 走 setT → 记入 edits 差分，存档 / 读档都能还原（每格一条，总量 ~1100 条）。
+ */
+export function infuseHardmode(seed) {
+  const rng = makeRng((seed | 0) ^ 0x9e3779b9)
+  const HELL_N = 760, BLOOD_N = 380
+  let hell = 0, blood = 0, guard = 0, hellCells = 0, bloodCells = 0
+  while ((hell < HELL_N || blood < BLOOD_N) && guard++ < 120000) {
+    const x = 2 + ((rng() * (W - 4)) | 0)
+    const s = surf[x]
+    const top = s + 24
+    if (top >= H - 6) continue
+    const y = top + ((rng() * (H - 5 - top)) | 0)
+    if (getT(x, y) !== STONE) continue
+    const isBlood = blood < BLOOD_N && (y > 140 || hell >= HELL_N)
+    if (isBlood) { blood++ } else if (hell < HELL_N) { hell++ } else continue
+    const t = isBlood ? BLOOD_SHARD : HELL_ORE
+    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+      if (getT(x + dx, y + dy) === STONE && rng() < .72) { setT(x + dx, y + dy, t); if (t === HELL_ORE) hellCells++; else bloodCells++ }
+    }
+  }
+  return { hell, blood, hellCells, bloodCells }
 }

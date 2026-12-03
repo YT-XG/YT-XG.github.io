@@ -1,5 +1,5 @@
 import Phaser from 'phaser'
-import { T, W, H, AIR, LAVA, TORCH, ROD, TILES, DEFAULT_BAR, HOTBAR_SIZE, WEATHERS, NIGHT_AT, DAY_LEN, ITEM_COL, biomeAt, EQUIP_BY_ID } from './constants.js'
+import { T, W, H, AIR, LAVA, TORCH, ROD, TILES, DEFAULT_BAR, HOTBAR_SIZE, WEATHERS, NIGHT_AT, DAY_LEN, ITEM_COL, biomeAt, EQUIP_BY_ID, HELL_ORE, BLOOD_SHARD } from './constants.js'
 import { iconCanvas } from './icons.js'
 import { clamp, lerp, dist, sign } from './rng.js'
 import { world, surf, getT, setT, solidAt, POI } from './world.js'
@@ -142,6 +142,11 @@ export default class GameScene extends Phaser.Scene {
       breakHeart: () => { const h = POI.hearts.find(o => !o.broken); if (h) game.breakTile(h.x, h.y) },
       placeTorchNearAltar: () => { const a = POI.altar; for (const dx of [-2, 0, 2]) { setT(a.x + dx, a.y, TORCH); hooks.tileChanged(a.x + dx, a.y, TORCH); G_.torches.push({ x: a.x + dx, y: a.y }) } },
       setStage: n => { G_.stage = n },
+      hard: () => !!G_.hard,
+      enterHard: () => game.enterHardmode(),
+      useVoodoo: () => game.useVoodoo(),
+      wallAwoken: () => !!G_.wallAwoken,
+      oreCount: () => { let a = 0, b = 0; for (let i = 0; i < world.length; i++) { const t = world[i]; if (t === HELL_ORE) a++; else if (t === BLOOD_SHARD) b++ } return { hell: a, blood: b } },
       god: v => { G_.god = !!v },
       equip: id => game.equip(id),
       unequip: s => game.unequip(s),
@@ -237,7 +242,7 @@ export default class GameScene extends Phaser.Scene {
     // 弹体 / 粒子 / 特效图形
     this.projG.clear()
     for (const pr of G_.projs) {
-      const col = pr.from === 'p' ? (pr.type === 'bolt' ? 0xa06ae8 : (pr.type === 'spirit' ? 0x8fd4f0 : 0xd8b06a)) : 0xc8c8d4
+      const col = pr.col ? Phaser.Display.Color.HexStringToColor(pr.col).color : (pr.from === 'p' ? (pr.type === 'bolt' ? 0xa06ae8 : (pr.type === 'spirit' ? 0x8fd4f0 : 0xd8b06a)) : 0xc8c8d4)
       this.projG.fillStyle(col, 1)
       if (pr.type === 'arrow') { this.projG.fillRect(pr.x * T - 4, pr.y * T - 1, 8, 2) }
       else this.projG.fillCircle(pr.x * T, pr.y * T, pr.aoe ? 4 : 3)
@@ -494,7 +499,7 @@ export default class GameScene extends Phaser.Scene {
       if (m.dead || m.state === 'buried') continue
       const px = m.x * T, py = m.y * T
       if (px < x0 || px > x1 || py < y0 || py > y1) continue
-      const bw = m.boss ? 56 : 30, bh = 4
+      const bw = m.boss ? Math.max(56, Math.round(m.w * T)) : 30, bh = 4
       const bx = px - bw / 2, by = py - m.h / 2 * T - 16
       // 血条
       g.fillStyle(0x000000, .7); g.fillRect(bx - 1, by - 1, bw + 2, bh + 2)
