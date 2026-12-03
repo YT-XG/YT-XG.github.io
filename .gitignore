@@ -1,0 +1,15 @@
+# pixelfx 上游源码：只有 tools/fx-pack.mjs 烘焙素材时需要，不进站点、不进版本控制
+# 需要重新烘焙时：git clone --depth 1 https://github.com/patch-gg/pixelfx.git tools/pixelfx
+tools/pixelfx/
+
+# 等距肉鸽（Phaser + Vue）本地开发目录：源码进版本控制，依赖/测试浏览器/截图不进
+dev/iso-rogue/node_modules/
+dev/iso-rogue/.browsers/
+dev/iso-rogue/tools/prof-*/
+dev/iso-rogue/tools/edgeprof*/
+dev/iso-rogue/tools/*.png
+dev/iso-rogue/tools/shot*.png
+
+# 横版肉鸽 side-rogue：依赖与构建产物不进版本控制（线上用 games/side-rogue/index.html）
+dev/side-rogue/node_modules/
+dev/side-rogue/dist/

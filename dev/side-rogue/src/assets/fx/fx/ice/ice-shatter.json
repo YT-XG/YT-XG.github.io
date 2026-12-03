@@ -1,0 +1,20 @@
+{
+ "pixelfx": {
+  "id": "ice/ice-shatter",
+  "name": "Ice shatter",
+  "image": "ice-shatter.png",
+  "fw": 189,
+  "fh": 109,
+  "cols": 7,
+  "rows": 10,
+  "n": 68,
+  "fps": 24,
+  "loop": false,
+  "px": 60,
+  "py": 88,
+  "duration": 2.8
+ },
+ "op": [
+  "png"
+ ]
+}

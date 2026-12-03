@@ -1,0 +1,20 @@
+{
+ "pixelfx": {
+  "id": "lightning/lightning-strike",
+  "name": "Lightning strike",
+  "image": "lightning-strike.png",
+  "fw": 237,
+  "fh": 262,
+  "cols": 9,
+  "rows": 9,
+  "n": 73,
+  "fps": 24,
+  "loop": false,
+  "px": 119,
+  "py": 227,
+  "duration": 3
+ },
+ "op": [
+  "png"
+ ]
+}
