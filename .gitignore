@@ -19,3 +19,9 @@ dev/side-rogue/shots/
 .screenshots/
 sim_probe*.txt
 .trae-html-share-packages/
+
+# Cloudflare wrangler 部署缓存
+.wrangler/
+
+# Cloudflare 部署产物
+public/

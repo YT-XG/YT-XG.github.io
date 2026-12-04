@@ -1,0 +1,18 @@
+// Cloudflare Workers 静态资源部署配置（纯静态站点，无 Worker 脚本）
+// 云端设置：
+//   构建命令  rm -rf public && mkdir -p public && cp -r assets css js games *.html preview.png public/
+//   部署命令  npx wrangler deploy
+// 发布目录 public/ 由构建命令现场生成，只含站点文件，dev/docs/tools 永远不进去
+{
+  "name": "yt-xg-github-io",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    // /mc 自动映射到 /mc.html，与 GitHub Pages 的链接行为保持一致
+    "html_handling": "auto-trailing-slash"
+  },
+  // 纯静态站，不需要 Workers 日志采集
+  "observability": {
+    "enabled": false
+  }
+}
